@@ -1,0 +1,26 @@
+sequenceDiagram
+ actor E as Estudiante
+ participant I as Interfaz
+ participant O as Orquestador
+ participant M as Modelo
+ participant T as Herramientas
+ participant D as SQLite
+ E->>I: Solicitar alta de proyecto
+ I->>O: Mensaje y espacio
+ O->>M: Objetivo y catálogo
+ M-->>O: proponer_actividad
+ O->>T: Validar y consultar
+ T->>D: Materias, calendario y duplicados
+ D-->>T: Datos del espacio
+ T->>D: Guardar propuesta pendiente
+ O-->>I: Motivo y cambios
+ alt Aprobación
+ E->>I: Aprobar
+ I->>T: Decisión humana
+ T->>D: Revalidar, escribir y auditar
+ D-->>I: Resultado de la transacción
+ else Rechazo
+ E->>I: Rechazar
+ I->>T: Rechazo humano
+ T->>D: Registrar decisión sin cambiar agenda
+ end

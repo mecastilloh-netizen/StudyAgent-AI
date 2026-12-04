@@ -1,0 +1,6 @@
+{
+  "bloqueoSinSesion": true,
+  "aislamiento": true,
+  "permisoRevocado": true,
+  "persistenciaTrasReabrir": true
+}

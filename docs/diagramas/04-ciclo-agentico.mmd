@@ -1,0 +1,11 @@
+flowchart TD
+ A["Percibir solicitud y contexto"] --> B["Planificar una acción"]
+ B --> C["Actuar con una herramienta autorizada"]
+ C --> D{"Evaluar resultado"}
+ D -->|Se necesita otra consulta| B
+ D -->|Falta un dato| E["Preguntar y esperar"]
+ E --> A
+ D -->|Cambio propuesto| F["Revisión humana"]
+ F --> G["Revalidar y registrar decisión"]
+ D -->|Objetivo resuelto o error| H([Finalizar con evidencia])
+ G --> H

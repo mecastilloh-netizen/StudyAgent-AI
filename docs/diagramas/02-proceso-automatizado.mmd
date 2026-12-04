@@ -1,0 +1,19 @@
+flowchart TD
+ A([Estudiante introduce una solicitud]) --> B["Modelo local o intérprete de demostración"]
+ B --> C["Orquestador consulta materias, pendientes y calendario"]
+ C --> D{"¿Datos suficientes?"}
+ D -->|No| E["Pedir el dato y conservar la conversación"]
+ E --> A
+ D -->|Sí| F{"¿Duplicado o conflicto?"}
+ F -->|Sí| G["Preparar actualización o buscar otro intervalo"]
+ F -->|No| H["Preparar actividad o plan"]
+ G --> I{"Estudiante revisa"}
+ H --> I
+ I -->|Rechaza| X([Cerrar y registrar rechazo])
+ I -->|Modifica| M["Editar campos de la propuesta"]
+ M --> I
+ I -->|Aprueba| K["Revalidar y escribir en SQLite"]
+ K --> L([Notificar y registrar el resultado])
+ C -. Fallo de herramienta .-> Z([Informar error y detener])
+ B -. Proveedor opcional .-> V["API compatible configurada en el servidor"]
+ K -. Cambio concurrente .-> Y([Revertir y conservar propuesta])

@@ -1,0 +1,55 @@
+## 11. Diagramas obligatorios
+
+Genera diagramas profesionales y legibles mediante Mermaid u otra herramienta adecuada.
+
+### Diagrama 1: Proceso actual
+
+Representa cómo un estudiante organiza manualmente sus actividades.
+
+### Diagrama 2: Proceso automatizado con IA
+
+Incluye:
+
+- Inicio.
+- Entradas.
+- Actividades.
+- Responsables.
+- Decisiones.
+- Herramientas.
+- Sistemas externos.
+- Validación humana.
+- Excepciones.
+- Resultados.
+- Finalización.
+
+### Diagrama 3: Arquitectura del sistema
+
+Representa:
+
+- Frontend.
+- Backend.
+- Motor agéntico.
+- Modelo de inteligencia artificial.
+- Orquestador.
+- Herramientas.
+- Base de datos.
+- Servicios externos.
+- Sistema de aprobaciones.
+- Registro de auditoría.
+
+### Diagrama 4: Ciclo agéntico
+
+Representa la interacción entre percepción, planificación, actuación y evaluación.
+
+### Diagrama 5: Secuencia de funcionamiento
+
+Representa una solicitud desde el estudiante hasta el agente, las herramientas, la aprobación y el registro final.
+
+Exporta los diagramas en SVG y PNG con buena resolución.
+
+Guarda también los archivos fuente editables.
+
+Es obligatorio conservar el prompt utilizado para generar los diagramas mediante IA, ya que la asignatura solicita esta evidencia.
+
+Documenta las correcciones realizadas a los diagramas. Deja claramente identificada la revisión que todavía debe realizar el equipo universitario.
+

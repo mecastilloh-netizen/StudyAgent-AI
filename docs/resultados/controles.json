@@ -1,0 +1,9 @@
+{
+  "proveedor": "Doble HTTP local. Prueba de protocolo, sin inferencia.",
+  "comprobaciones": [
+    "Recordatorio supervisado y consulta de aprobación",
+    "Bloqueo de escritor solicitado por el proveedor; esquema inválido; límite del bucle",
+    "Reintento HTTP 503 del proveedor de contrato",
+    "Revalidación de propuesta obsoleta; transacción sin escritura parcial"
+  ]
+}

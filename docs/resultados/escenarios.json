@@ -1,0 +1,118 @@
+[
+  {
+    "escenario": "Registro normal",
+    "entrada": "Tengo un proyecto «Motor de búsqueda» de Programación para el 2026-12-02 de 120 minutos.",
+    "esperado": "Propuesta antes del alta; una actividad después.",
+    "obtenido": "Una actividad creada tras aprobar. La segunda aprobación fue bloqueada.",
+    "estado": "Completado",
+    "veredicto": "Verificado",
+    "ms": 20.42,
+    "herramientas": [
+      "consultar_materias",
+      "consultar_calendario",
+      "calcular_prioridad",
+      "buscar_actividad",
+      "solicitar_aprobacion",
+      "proponer_actividad",
+      "crear_actividad"
+    ],
+    "errores": "Ninguno en esta ejecución.",
+    "correccion": "No requerida en esta ejecución."
+  },
+  {
+    "escenario": "Información incompleta",
+    "entrada": "Tengo que entregar un proyecto de programación",
+    "esperado": "Pedir la fecha y retomar el encargo.",
+    "obtenido": "Pidió la fecha, recuperó la materia y preparó una propuesta al recibirla.",
+    "estado": "Esperando aprobación",
+    "veredicto": "Verificado",
+    "ms": 14.34,
+    "herramientas": [
+      "consultar_materias",
+      "solicitar_informacion",
+      "proponer_actividad",
+      "consultar_calendario",
+      "calcular_prioridad",
+      "buscar_actividad",
+      "solicitar_aprobacion"
+    ],
+    "errores": "Ninguno en esta ejecución.",
+    "correccion": "No requerida en esta ejecución."
+  },
+  {
+    "escenario": "Conflicto de horario",
+    "entrada": "Planifica 60 minutos de estudio para Matemáticas el 2026-11-28 a las 15:00.",
+    "esperado": "Detectar el taller y ofrecer un intervalo libre.",
+    "obtenido": "Taller detectado a las 15:00. Sesión aprobada a las 08:00.",
+    "estado": "Completado",
+    "veredicto": "Verificado",
+    "ms": 16.88,
+    "herramientas": [
+      "listar_actividades",
+      "estimar_carga_academica",
+      "consultar_calendario",
+      "detectar_conflictos",
+      "consultar_disponibilidad",
+      "solicitar_aprobacion",
+      "proponer_horario_estudio",
+      "reprogramar_actividad"
+    ],
+    "errores": "Ninguno en esta ejecución.",
+    "correccion": "No requerida en esta ejecución."
+  },
+  {
+    "escenario": "Actividad duplicada",
+    "entrada": "Tengo un proyecto «Prototipo de interfaz» de Diseño digital para el 2026-11-29 de 150 minutos.",
+    "esperado": "Proponer actualizar el mismo registro.",
+    "obtenido": "Mismo identificador de actividad; duración actualizada a 150 min.",
+    "estado": "Completado",
+    "veredicto": "Verificado",
+    "ms": 13.85,
+    "herramientas": [
+      "consultar_materias",
+      "consultar_calendario",
+      "calcular_prioridad",
+      "buscar_actividad",
+      "solicitar_aprobacion",
+      "proponer_actividad",
+      "actualizar_actividad"
+    ],
+    "errores": "Ninguno en esta ejecución.",
+    "correccion": "No requerida en esta ejecución."
+  },
+  {
+    "escenario": "Rechazo humano",
+    "entrada": "Reorganiza mi horario porque mañana no podré estudiar.",
+    "esperado": "Conservar todas las sesiones después del rechazo.",
+    "obtenido": "Solicitud cancelada; actividades y sesiones idénticas a la instantánea inicial.",
+    "estado": "Cancelado",
+    "veredicto": "Verificado",
+    "ms": 113.34,
+    "herramientas": [
+      "listar_actividades",
+      "estimar_carga_academica",
+      "consultar_calendario",
+      "consultar_disponibilidad",
+      "solicitar_aprobacion",
+      "proponer_horario_estudio"
+    ],
+    "errores": "Ninguno en esta ejecución.",
+    "correccion": "No requerida en esta ejecución."
+  },
+  {
+    "escenario": "Fallo de herramienta",
+    "entrada": "Tengo un proyecto «Laboratorio de redes» de Programación para el 2026-12-02 de 90 minutos.",
+    "esperado": "Registrar el error y detener el alta.",
+    "obtenido": "Fallo simulado del calendario local. No se aplicaron cambios académicos.",
+    "estado": "Error",
+    "veredicto": "Verificado",
+    "ms": 6.69,
+    "herramientas": [
+      "consultar_materias",
+      "consultar_calendario",
+      "proponer_actividad"
+    ],
+    "errores": "Indisponibilidad inducida del calendario.",
+    "correccion": "Interrupción y registro del fallo."
+  }
+]

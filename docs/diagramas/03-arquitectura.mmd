@@ -1,0 +1,16 @@
+flowchart TD
+ U["Estudiante"] --> F["Frontend React · navegador local"]
+ F --> API["API Express · sesión local"]
+ API --> O["Motor agéntico y orquestador"]
+ O <-->|Selección de herramienta| P["Proveedor configurable"]
+ P --> L["Ollama · Qwen3.5"]
+ P --> S["Intérprete simulado"]
+ P -. Opcional .-> C["Servicio compatible configurado"]
+ O --> T["Herramientas validadas y planificador"]
+ T --> DB[("SQLite por espacio")]
+ T --> A["Borrador de aprobación"]
+ F -->|Decisión humana| API
+ API --> A
+ A -->|Transacción| DB
+ O --> R["Historial de llamadas y auditoría"]
+ R --> DB

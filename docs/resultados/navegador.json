@@ -1,0 +1,19 @@
+{
+  "motor": "Chromium / Playwright",
+  "resoluciones": [
+    1440,
+    768,
+    390
+  ],
+  "comprobaciones": [
+    "Resumen y gráfico semanal",
+    "Materia con clase; actividad con subtarea; completar, buscar, filtrar, tablero y eliminar",
+    "Mes, semana, día y reprogramación",
+    "Escenario normal, edición de propuesta y aprobación desde el navegador",
+    "Aclaración en conversación, rechazo e historial",
+    "Planificador y centro de aprobaciones",
+    "Tema oscuro y exportación",
+    "Aislamiento de perfiles y navegación a 768 y 390 px"
+  ],
+  "errores": []
+}

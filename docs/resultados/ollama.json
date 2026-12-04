@@ -1,0 +1,38 @@
+[
+  {
+    "input": "Consulta mis actividades pendientes y dime cuál tiene mayor prioridad.",
+    "model": "qwen3.5:4b",
+    "state": "Completado",
+    "summary": "5 pendientes. Primero, Prototipo de interfaz (Alta, 2026-11-29).",
+    "ms": 7801,
+    "tools": [
+      "listar_actividades",
+      "registrar_resultado"
+    ]
+  },
+  {
+    "input": "Registra el proyecto «Diseño de compilador» de Programación para el 2026-12-02, duración 90 minutos.",
+    "model": "qwen3.5:4b",
+    "state": "Esperando aprobación",
+    "summary": "Entrega identificada para el 2026-12-02. Revisa los cambios antes de aplicarlos.",
+    "ms": 1652,
+    "tools": [
+      "consultar_materias",
+      "consultar_calendario",
+      "calcular_prioridad",
+      "buscar_actividad",
+      "solicitar_aprobacion",
+      "proponer_actividad"
+    ],
+    "proposal": {
+      "title": "Diseño de compilador",
+      "type": "Proyecto",
+      "subject": 1,
+      "due": "2026-12-02",
+      "minutes": 90,
+      "priority": "Media",
+      "done": false,
+      "subtasks": []
+    }
+  }
+]

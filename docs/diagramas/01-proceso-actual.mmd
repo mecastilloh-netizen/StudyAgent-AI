@@ -1,0 +1,12 @@
+flowchart TD
+ A([Docente publica una entrega]) --> B["Estudiante lee aula virtual, mensajes o apuntes"]
+ B --> C{"¿Están claros fecha y requisitos?"}
+ C -->|Faltan datos| D["Preguntar al docente"]
+ D --> B
+ C -->|Sí| E["Copiar título y fecha en la agenda"]
+ E --> F["Comparar entregas, clases y tiempo libre"]
+ F --> G{"¿Cabe el trabajo?"}
+ G -->|No| H["Reordenar otras sesiones"]
+ H --> F
+ G -->|Sí| I["Reservar horas y preparar la entrega"]
+ I --> J([Marcar actividad completada])
