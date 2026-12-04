@@ -402,9 +402,6 @@
           ]
         }
       },
-      "required": [
-        "title"
-      ],
       "additionalProperties": false
     },
     "salida": {

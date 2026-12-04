@@ -12,10 +12,50 @@ export function extractDate(input){
  const i=days.findIndex(d=>t.includes(d));
  if(i>=0)return offset(today(),(i-new Date(today()+'T12:00Z').getUTCDay()+7)%7||7);
 }
-export function simulated(input,subjects,activities=[]){
- const t=norm(input), due=extractDate(input);
+function duration(input){
+ const t=norm(input);
  const m=t.match(/(\d+(?:[.,]\d+)?|una?|dos|tres)\s*(horas?|h\b|minutos?|min\b)/);
- const minutes=m?Math.round((Number(m[1].replace(',','.'))||({una:1,un:1,dos:2,tres:3}[m[1]]))* (/^h/.test(m[2])?60:1)):undefined;
+ return m?Math.round((Number(m[1].replace(',','.'))||({una:1,un:1,dos:2,tres:3}[m[1]]))* (/^h/.test(m[2])?60:1)):undefined;
+}
+
+// Keep the student's original spelling when extracting the title across turns.
+const deliveryOpening = /^(?:por favor[, ]+)?(?:(?:quiero|quisiera|necesito|me gustaría|voy a|puedes|podrías)\s+)?(?:registr(?:ar|a)|anot(?:ar|a)|agreg(?:ar|a)|añad(?:ir|e)|cre(?:ar|a)|tengo)\s+(?:(?:una|la|mi|otra|nueva)\s+)*(?:entrega|actividad|tarea)\b/iu;
+const dateInTitle = /(?:^|\s+)(?:(?:para|vence|se entrega|con fecha(?: de entrega)?|fecha de entrega)\s*:?\s*)?(?:el\s+)?(?:pr[oó]ximo\s+)?(?:pasado ma[ñn]ana|ma[ñn]ana|hoy|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo|\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4})\b/iu;
+
+function deliveryTool(turns,subjects){
+ const details=turns.map(turn=>turn.replace(deliveryOpening,'').trim());
+ const raw=details.join('\n');
+ const subject=subjects.find(s=>norm(raw).includes(norm(s.name)))?.name;
+ const quoted=raw.match(/[«“"]([^»”"]+)[»”"]/);
+ let title=quoted?.[1];
+ if(!title){
+   for(const detail of details){
+     const candidate=detail.split(dateInTitle)[0].split(/[,;\n]|(?:^|\s+)(?:de\s+)?\d+\s*(?:minutos?|horas?)\b/iu)[0]
+       .replace(/^\s*[:.\-]?\s*(?:(?:se llama|t[ií]tulo\s*:|llamada|titulada|sobre)\s*)?/iu,'')
+       .replace(/[.?!]+$/u,'').trim();
+     if(!candidate||/^(?:de|para|es(?: para| el)?|el|(?:la )?fecha(?: de entrega)?(?: es)?|por favor|s[ií]|ok|gracias)$/iu.test(candidate))continue;
+     if(subject&&norm(candidate).replace(/^(?:(?:es )?(?:de|para) (?:la materia (?:de )?)?)/,'')===norm(subject))continue;
+     if(/^(?:materia|asignatura|duraci[oó]n)\s*:/iu.test(candidate))continue;
+     title=candidate;
+     break;
+   }
+ }
+ const type=['Proyecto','Examen','Exposición','Investigación','Personal','Tarea'].find(x=>norm(raw).includes(norm(x)));
+ return ['proponer_actividad',{title,subject,due:extractDate(raw),minutes:duration(raw),type:type||'Tarea'}];
+}
+
+export function simulated(input,subjects,activities=[]){
+ const turns=input.split('\n').map(line=>line.trim()).filter(Boolean);
+ const opening=turns.findLastIndex(line=>deliveryOpening.test(line));
+ if(opening>=0){
+   const latest=turns.at(-1);
+   const switchesTask=/^[¿¡]?(?:(?:quiero|necesito)\s+)?(?:organiza(?:r)?|reorganiza(?:r)?|planifica(?:r)?|lista(?:r|me)?|muestra(?:me)?|consulta(?:r)?|recuerdame|que (?:deberia|tengo))\b/.test(norm(latest));
+   if(opening===turns.length-1||!switchesTask){
+     return deliveryTool(turns.slice(opening),subjects);
+   }
+   input=latest;
+ }
+ const t=norm(input), due=extractDate(input), minutes=duration(input);
  const subject=subjects.find(s=>t.includes(norm(s.name)))?.name;
  if(/recordatorio|recuerdame/.test(t))return due?['proponer_recordatorio',{title:input.split('\n')[0].slice(0,180),date:due}]:['solicitar_informacion',{question:'¿En qué fecha debe aparecer el recordatorio?'}];
  const status=t.match(/aprobacion\s*(?:numero|nro\.?|#)?\s*(\d+)/);

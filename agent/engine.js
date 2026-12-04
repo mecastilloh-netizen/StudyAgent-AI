@@ -9,7 +9,7 @@ const schemas={
  listar_actividades:{},buscar_actividad:{query:text},consultar_materias:{},consultar_calendario:{date:date.optional()},
  consultar_disponibilidad:{from:date.optional(),until:date.optional(),minutes:mins.optional()},
  detectar_conflictos:{date,start:time,minutes:mins},calcular_prioridad:{due:date,minutes:mins},
- estimar_carga_academica:{},proponer_actividad:{title:text,subject:text.optional(),due:date.optional(),minutes:mins.optional(),type:z.enum(types).optional()},
+ estimar_carga_academica:{},proponer_actividad:{title:text.optional(),subject:text.optional(),due:date.optional(),minutes:mins.optional(),type:z.enum(types).optional()},
  proponer_horario_estudio:{mode:z.enum(['sesion','semana']),date:date.optional(),start:time.optional(),minutes:mins.optional(),query:text.optional(),avoid:date.optional()},
  solicitar_informacion:{question:text},consultar_estado_aprobacion:{id},registrar_resultado:{},
  proponer_recordatorio:{title:text,date},solicitar_aprobacion:{},crear_actividad:{id},actualizar_actividad:{id},reprogramar_actividad:{id},crear_recordatorio:{id}
@@ -64,6 +64,7 @@ function execute(ctx,name,args){
  case 'proponer_recordatorio':ensure(args.date>=today(),'La fecha ya pasó.');return propose(ctx,'Recordatorio',args,'Mostrar aviso el '+args.date+'.','Petición del estudiante');
  case 'proponer_actividad':{
  const subjects=call('consultar_materias',{}).datos;
+ if(!args.title)return question(ctx,args.due?'¿Cómo se llama la entrega?':'¿Cómo se llama la entrega y para cuándo es?');
  if(!args.due)return question(ctx,'¿Cuál es la fecha de entrega? Puedes responder con AAAA-MM-DD.');
  ensure(args.due>=today(),'La fecha de entrega ya pasó.');
  const sub=subjects.find(x=>norm(x.name)===norm(args.subject||''));
