@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {harness,evidence} from './harness.js';import {openBrowser} from './chromium.js';import {root} from '../backend/server.js';
 const h=await harness(),browser=await openBrowser(),page=await browser.newPage({viewport:{width:1440,height:1000},locale:'es-NI'}),errors=[],checks=[];
 page.on('pageerror',e=>errors.push(e.message));page.on('dialog',x=>x.accept());
-const dir=join(root,'docs/evidencias');mkdirSync(dir,{recursive:true});
+const dir=process.env.STUDY_SCREENSHOTS||join(root,'docs/evidencias');mkdirSync(dir,{recursive:true});
 const button=(n)=>page.getByRole('button',{name:n,exact:true});
 const nav=async n=>{await page.locator('nav').getByRole('button',{name:new RegExp('^'+n)}).click();};
 const shot=async n=>page.screenshot({path:join(dir,n+'.png'),animations:'disabled'});
@@ -16,11 +16,26 @@ try{
  await nav('Demostración académica');await button('Reiniciar demo').click();await button('Ejecutar escenario').click();await button('Aprobar').waitFor();await shot('03-propuesta');await button('Modificar').click();await page.getByLabel('Minutos',{exact:true}).fill('105');await button('Aprobar cambios').click();await page.getByText('Cambios guardados en SQLite.',{exact:true}).first().waitFor();await button('Registro').click();await shot('04-aprobada');assert.equal((await h.state()).activities.at(-1).minutes,105);checks.push('Escenario normal, edición de propuesta y aprobación desde el navegador');
  await page.getByLabel('Selecciona un escenario').selectOption('1');await button('Ejecutar escenario').click();await page.getByText('Esperando información',{exact:true}).waitFor();await page.getByLabel('Mensaje',{exact:true}).fill((await h.state()).activities[0].due);await button('Enviar').click();await button('Rechazar').click();await nav('Historial');await page.locator('summary').first().click();await shot('05-historial');checks.push('Aclaración en conversación, rechazo e historial');
  await nav('Planificador');await button('Preparar propuesta').click();await button('Aprobar').waitFor();await nav('Aprobaciones');await button('Rechazar').first().click();checks.push('Planificador y centro de aprobaciones');
- await nav('Agente');await page.getByLabel('Mensaje',{exact:true}).fill('¿Qué debería hacer primero?');await button('Enviar').click();await page.getByText('Completado',{exact:true}).first().waitFor();
+ await nav('Agente');
+ const editor=page.getByLabel('Mensaje',{exact:true});
+ const before=(await h.state()).messages.length;
+ await button('¿Qué hago primero?').click();
+ assert.equal(await editor.inputValue(),'¿Qué hago primero?');
+ assert.equal(await editor.evaluate(el=>document.activeElement===el),true);
+ await editor.press('End');await editor.press('Shift+Enter');
+ assert.match(await editor.inputValue(),/\n$/);
+ assert.equal((await h.state()).messages.length,before);
+ await editor.press('Enter');await page.getByText('Completado',{exact:true}).first().waitFor();
+ assert.equal(await editor.inputValue(),'');checks.push('Sugerencias editables, salto de línea y envío con Enter');await shot('09-agente');
  await nav('Configuración');await page.getByLabel('Tema',{exact:true}).selectOption('oscuro');await button('Guardar preferencias').click();await page.waitForFunction(()=>document.documentElement.dataset.theme==='oscuro');const download=page.waitForEvent('download');await button('Exportar JSON').click();assert.match((await download).suggestedFilename(),/json$/);await nav('Resumen');await shot('06-oscuro');checks.push('Tema oscuro y exportación');
  await page.getByLabel('Espacio de trabajo',{exact:true}).selectOption('personal');await page.getByText('Espacio personal',{exact:true}).waitFor();assert.equal(await page.locator('.row').count(),0);
  await page.getByLabel('Espacio de trabajo',{exact:true}).selectOption('demo');await nav('Configuración');await page.getByLabel('Tema',{exact:true}).selectOption('claro');await button('Guardar preferencias').click();
- await nav('Resumen');for(const width of [768,390]){await page.setViewportSize({width,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await button('Abrir menú').click();await nav('Calendario');await button('Abrir menú').click();await nav('Resumen');await shot(width===390?'07-movil':'08-tableta');}checks.push('Aislamiento de perfiles y navegación a 768 y 390 px');
+ await nav('Resumen');for(const width of [768,390]){await page.setViewportSize({width,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await button('Abrir menú').click();await nav('Calendario');await button('Abrir menú').click();await nav('Resumen');await shot(width===390?'07-movil':'08-tableta');
+  await button('Abrir menú').click();await nav('Agente');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await button('Quiero registrar una entrega').click();assert.equal(await editor.inputValue(),'Quiero registrar una entrega');
+  if(width===390)await shot('10-chat-movil');
+  await button('Abrir menú').click();await nav('Resumen');}checks.push('Aislamiento de perfiles y navegación a 768 y 390 px');
  assert.deepEqual(errors,[]);evidence('navegador',{motor:'Chromium / Playwright',resoluciones:[1440,768,390],comprobaciones:checks,errores:errors});console.log(checks);
 }finally{await browser.close();await h.close();}
 
