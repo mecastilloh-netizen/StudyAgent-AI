@@ -30,7 +30,7 @@ Puedes pedir «Agrega este viernes Cálculo I a mi calendario de 8pm a 9pm», re
 
 ## Dictado del chat
 
-En **Agente**, pulsa el micrófono junto a **Enviar** y concede el permiso del navegador. Cuando aparezca **Escuchando…**, habla en español. Las palabras se añaden al final del borrador y se ajustan a medida que se reconoce la frase. Pulsa el mismo botón para detener el dictado, revisa el texto y envíalo cuando quieras.
+En **Agente**, pulsa el micrófono junto a **Enviar** y concede el permiso del navegador. Cuando aparezca **Escuchando…**, habla en español. Las palabras se añaden al final del borrador y se ajustan a medida que se reconoce la frase. El panel muestra la última palabra y un combo que cuenta las palabras del dictado actual. Pulsa **Detener dictado** y elige **Modificar** o **Enviar al chat**. Puedes volver al chat con el borrador usando la cruz o la tecla Esc.
 
 El reconocimiento se ejecuta en el navegador. StudyAgent sirve el modelo español desde el equipo al primer uso (unos 40 MB). El audio se procesa en memoria. Abre la aplicación en localhost o HTTPS y usa un navegador con AudioWorklet y acceso al micrófono.
 
