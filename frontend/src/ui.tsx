@@ -1,6 +1,19 @@
 import React,{useEffect,useRef} from 'react';
 import {X,ArrowUpRight,CheckCircle2,Clock3} from 'lucide-react';
 import {Activity,State,dayText} from './data';
+export function ClockArtwork({variant}:{variant:'hero'|'agenda'}){
+ return <div className={'clock-art '+variant+'-art'} aria-hidden="true">
+   <div className="clock-dial">
+     <div className="clock-ticks"/>
+     <div className="clock-face">
+       <span className="dial-top">XII</span><span className="dial-right">III</span>
+       <span className="dial-bottom">VI</span><span className="dial-left">IX</span>
+       <i className="clock-hand short"/><i className="clock-hand long"/>
+     </div>
+   </div>
+ </div>;
+}
+
 export function Modal({title,close,children}:{title:string;close:()=>void;children:React.ReactNode}){const ref=useRef<HTMLDialogElement>(null);useEffect(()=>{ref.current?.showModal();},[]);return <dialog ref={ref} onCancel={close}><div className="spread"><h2>{title}</h2><button className="icon" aria-label="Cerrar" onClick={close}><X/></button></div>{children}</dialog>;}
 export function Pill({children,kind=''}:{children:React.ReactNode;kind?:string}){return <span className={'pill '+kind}>{children}</span>;}
 export function Empty({children}:{children:React.ReactNode}){return <p className="empty">{children}</p>;}

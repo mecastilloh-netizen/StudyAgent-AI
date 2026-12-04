@@ -61,9 +61,59 @@ main {padding-top:25px;}
 .hero>div:first-child {position:relative;z-index:2;width:51%;}
 .hero:before {content:"";position:absolute;inset:0 42% 0 0;z-index:-1;
   background:radial-gradient(#121f6a66 1px,transparent 1.2px) 0 0/6px 6px;mask-image:linear-gradient(40deg,#000,transparent 65%);}
-.hero-art,.agenda-art {background:#3155da url('/marca/portada.webp') no-repeat;}
-.hero-art {position:absolute;inset:0 0 0 40%;background-size:cover;background-position:64% 36%;
-  clip-path:polygon(14% 0,100% 0,100% 100%,0 100%);}
+/* A separate clipping area keeps the moving dial behind the text and controls. */
+.clock-art {
+  --dial-size:clamp(255px,24vw,390px);
+  position:relative; isolation:isolate; overflow:hidden; pointer-events:none;
+  background:
+    linear-gradient(119deg,transparent 20%,#132144 20% 20.8%,#a8e1ff 20.8% 22%,transparent 22%),
+    linear-gradient(145deg,transparent 66%,#112556 66% 72%,#d9f2ff 72% 73%,transparent 73%),
+    radial-gradient(ellipse at 88% 20%,#558cff 0%,transparent 62%),
+    #133bb9;
+}
+.clock-art::before {
+  content:""; position:absolute; inset:0;
+  background:radial-gradient(#0c1a52 1px,transparent 1.3px) 0 0/5px 5px;
+  clip-path:polygon(0 38%,78% 0,40% 100%,0 100%); opacity:.64;
+}
+.clock-art::after {
+  content:""; position:absolute; inset:auto 0 0 auto; width:32%; height:25%;
+  background:repeating-linear-gradient(118deg,transparent 0 7px,#b4eaff 7px 10px);
+  clip-path:polygon(30% 100%,100% 0,100% 100%);
+}
+.hero-art {position:absolute;inset:0 0 0 40%;clip-path:polygon(14% 0,100% 0,100% 100%,0 100%);}
+.clock-dial {
+  position:absolute; width:var(--dial-size); aspect-ratio:1; top:50%; left:57%;
+  translate:-50% -50%; rotate:-13deg; border-radius:50%; border:2px solid #dff5ff;
+  color:#eaf8ff; background:#0e245b;
+  box-shadow:0 0 0 6px #173bc1,0 0 0 7px #94d9ff,0 0 0 16px #173bc1,0 0 0 17px #75b4f6;
+}
+.clock-ticks {
+  position:absolute; inset:2.2%; border-radius:50%;
+  background:repeating-conic-gradient(from -.65deg,#e9faff 0 1.3deg,transparent 1.3deg 6deg);
+  mask-image:radial-gradient(closest-side,transparent 91%,#000 92%);
+}
+.clock-face {
+  position:absolute; inset:8%; border:1px solid #76b8ee; border-radius:50%;
+  overflow:hidden;
+  background:linear-gradient(128deg,#3c70d0 0%,#19368e 55%,#102357 100%);
+}
+.clock-face::before {
+  content:"";position:absolute;inset:0;
+  background:radial-gradient(#6fa8ee 1px,transparent 1.2px) 0 0/5px 5px;
+  clip-path:polygon(0 68%,100% 21%,100% 45%,0 90%);opacity:.48;
+}
+.clock-face span {position:absolute;font:italic bold calc(var(--dial-size)*.079)/1 Georgia,serif;letter-spacing:-.07em;}
+.dial-top {top:3%;left:50%;translate:-50% 0;}
+.dial-right {right:3%;top:50%;translate:0 -50%;}
+.dial-bottom {bottom:3%;left:50%;translate:-50% 0;}
+.dial-left {left:3%;top:50%;translate:0 -50%;}
+.clock-hand {position:absolute;left:50%;bottom:50%;translate:-50% 0;transform-origin:50% 100%;
+  clip-path:polygon(50% 0,100% 86%,65% 100%,35% 100%,0 86%);}
+.clock-hand.short {height:29%;width:4.6%;background:#86d7ff;rotate:-54deg;}
+.clock-hand.long {height:43%;width:2.5%;background:#f4f5e8;rotate:64deg;}
+.clock-face::after {content:"";position:absolute;top:50%;left:50%;translate:-50% -50%;width:6%;aspect-ratio:1;
+  border-radius:50%;background:#faf8ed;border:3px solid #14275d;}
 .hero-label {color:var(--ice);font-size:12px;letter-spacing:.12em;}
 .hero h2 {font-family:var(--display);font-size:clamp(33px,3.9vw,62px);text-transform:uppercase;line-height:.98;letter-spacing:-.065em;margin:12px 0 8px;transform:skew(-5deg);}
 .hero h2 em {display:table;background:var(--press);color:#fffdf1;padding:0 .14em .08em;margin-left:.18em;transform:rotate(-2deg);font-style:normal;}
@@ -132,7 +182,7 @@ main {padding-top:25px;}
 .composer-foot small {font-size:10px;letter-spacing:.035em;}
 .key-help svg {vertical-align:middle;}
 .agent-agenda {border:1px solid var(--line);background:var(--paper);}
-.agenda-art {height:clamp(92px,12vw,160px);background-position:66% 37%;background-size:cover;border-bottom:3px solid var(--press);}
+.agenda-art {--dial-size:clamp(135px,14vw,205px);height:clamp(92px,12vw,160px);border-bottom:3px solid var(--press);}.agenda-art .clock-dial {left:64%;}
 .agent-agenda .card {border:none;border-radius:0;padding:16px;}
 .agenda-item {padding:11px 0;border-bottom:1px solid var(--line);display:grid;gap:2px;}
 .agenda-item:last-child {border-bottom:0;padding-bottom:0;}
@@ -149,14 +199,14 @@ main {padding-top:25px;}
 @media(max-width:740px){
   .agent-layout {grid-template-columns:1fr;}
   .agent-agenda {display:grid;grid-template-columns:25% 1fr;}
-  .agenda-art {height:auto;min-height:115px;border:0;background-position:67% center;}
+  .agenda-art {height:auto;min-height:115px;border:0;--dial-size:140px;}
   .agent-agenda .agenda-item {padding:7px 0;}
 }
 @media(max-width:620px){
   main {padding-top:17px;}
   .hero {min-height:205px;padding:16px 13px;display:flex;}
   .hero>div:first-child {width:62%;}
-  .hero-art {inset:0 0 0 45%;background-position:65% 40%;}
+  .hero-art {inset:0 0 0 48%;--dial-size:clamp(165px,41vw,238px);}
   .hero h2 {font-size:clamp(26px,7vw,38px);}
   .hero p,.hero button {font-size:12px;}
   .hero-label {font-size:10px;}
@@ -179,3 +229,18 @@ main {padding-top:25px;}
   .brand b {font-size:19px;}
   .message-mark {display:none;}
 }
+
+@media (prefers-reduced-motion:no-preference) {
+  .pagehead {animation:heading-in 300ms ease-out;}
+  .clock-dial {animation:dial-in 1150ms cubic-bezier(.16,.8,.22,1) both;}
+  .clock-hand.long {animation:hand-sweep 1450ms cubic-bezier(.19,.75,.16,1) both;}
+  .message-row:last-child .bubble {animation:message-in 200ms ease-out;}
+  nav button.active svg {animation:menu-mark-in 240ms ease-out;}
+  nav button svg,.hero button svg {transition:translate 160ms ease-out;}
+  nav button:hover svg,.hero button:hover svg {translate:3px 0;}
+}
+@keyframes heading-in {from {opacity:.35;translate:-9px 0;}to {opacity:1;translate:0;}}
+@keyframes dial-in {from {rotate:-43deg;}to {rotate:-13deg;}}
+@keyframes hand-sweep {from {rotate:-76deg;}to {rotate:64deg;}}
+@keyframes menu-mark-in {from {scale:.82;rotate:-12deg;}to {scale:1;rotate:0deg;}}
+@keyframes message-in {from {opacity:.35;translate:0 5px;}to {opacity:1;translate:0;}}

@@ -2,7 +2,7 @@ import React,{useState} from 'react';
 import {Conversation} from './Conversation';
 import {Activity as Pulse,ArrowRight,Check,ChevronDown,Database,FlaskConical,GitBranch,Play,RotateCcw,Send,ShieldCheck,Sparkles,X} from 'lucide-react';
 import {State,Proposal,Run,dayText,session,scenarios,scenarioTitles,Space,shift} from './data';
-import {Pill,Empty,Modal,Section} from './ui';
+import {ClockArtwork,Pill,Empty,Modal,Section} from './ui';
 import {Mutate} from './forms';
 export function Approve({a,save,s}:{a:Proposal;save:Mutate;s:State}){
  const [editing,setEditing]=useState(false),[v,set]=useState(a.value);
@@ -24,7 +24,7 @@ export function AgentView({s,save,ask,busy,demo=false,space,reset}:{s:State;save
  return <><div className={demo?"two":"agent-layout"}><div className="stack">{demo&&<Section title="Escenarios de prueba"><label>Selecciona un escenario<select aria-label="Selecciona un escenario" value={index} onChange={e=>choose(+e.target.value)}>{scenarioTitles.map((x,i)=><option key={x} value={i}>{i+1}. {x}</option>)}</select></label><blockquote>{scene}</blockquote><div className="actions"><button disabled={busy||space!=='demo'} className="primary" onClick={()=>ask(scene,{simulation:true,fault:index===5})}><Play size={15}/>Ejecutar escenario</button><button disabled={busy} onClick={reset}><RotateCcw size={15}/>Reiniciar demo</button></div><small>Interpretación simulada por reglas. Las consultas y escrituras usan la base ficticia.</small></Section>}
  <Conversation state={s} busy={busy} demo={demo} enableLocal={enableLocal} sendMessage={text=>ask(text,demo?{simulation:true}:{})}/>
  </div><div className="stack">
- {!demo&&<div className="agent-agenda"><div className="agenda-art" aria-hidden="true"/><Section title="En tu agenda">
+ {!demo&&<div className="agent-agenda"><ClockArtwork variant="agenda"/><Section title="En tu agenda">
  {s.activities.some(x=>!x.done)?[...s.activities].filter(x=>!x.done).sort((a,b)=>a.due.localeCompare(b.due)).slice(0,3).map(x=><div key={x.id} className="agenda-item"><time dateTime={x.due}>{dayText(x.due)}</time><strong>{x.title}</strong><small>{x.minutes} min · Prioridad {x.priority.toLowerCase()}</small></div>):<Empty>Todavía no tienes entregas pendientes.</Empty>}
  </Section></div>}
  {a&&<Approve key={a.id} a={a} s={s} save={save}/>}
