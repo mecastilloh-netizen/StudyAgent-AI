@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtempSync} from 'node:fs';import {tmpdir} from 'node:os';import {join} from 'node:path';
 import {store,today,offset,activitySchema,saveActivity,resetDemo} from '../backend/store.js';
 import {priority,conflicts,available,plan} from '../agent/planner.js';
-import {calendarRequest,extractDate} from '../agent/calendar-language.js';
+import {calendarRequest,extractDate,resolveEventDate} from '../agent/calendar-language.js';
 import {runAgent,decide} from '../agent/engine.js';
 function fixture(){return store(mkdtempSync(join(tmpdir(),'study-unit-')),'demo');}
 test('La simulación explica sus capacidades y justifica la prioridad con la agenda',async()=>{
@@ -121,4 +121,28 @@ test('Próximo vencimiento separa prioridad, atrasos, empates y completadas',asy
    assert.match((await runAgent(s,'Que clases tengo hoy')).summary,/No tienes clases registradas/);
    assert.equal(s.all('approvals').length,0);
  }finally{s.db.close();}
+});
+
+test('La clase de Robótica conserva el sábado de Managua desde el mensaje hasta el calendario',async t=>{
+ // Ya es sábado en UTC, pero todavía es viernes en Managua.
+ t.mock.timers.enable({apis:['Date'],now:new Date('2026-12-05T02:30:00Z')});
+ const s=fixture();
+ try{
+   const input='Tengo una nueva clase este Sabado desde las 2PM hasta 3PM, ponle que es Robotica';
+   const run=await runAgent(s,input,{provider:'ollama'});
+   assert.equal(run.state,'Esperando aprobación');
+   const [proposal]=s.all('approvals');
+   assert.deepEqual(proposal.value,{title:'Robotica',category:'Clase',date:'2026-12-05',start:'14:00',end:'15:00'});
+   assert.ok(!s.all('events').some(e=>e.title==='Robotica'));
+   decide(s,proposal.id,'aprobar');
+   assert.match((await runAgent(s,'¿Qué clases tengo el sábado?')).summary,/14:00–15:00 · Robotica/);
+   assert.doesNotMatch((await runAgent(s,'¿Qué clases tengo el domingo?')).summary,/Robotica/);
+ }finally{s.db.close();}
+});
+
+test('Una fecha propuesta por el modelo respeta el día escrito o solicita aclaración',()=>{
+ assert.deepEqual(resolveEventDate('este sábado','2027-01-03','2026-12-31'),{date:'2027-01-02'});
+ assert.deepEqual(resolveEventDate('sábado 19/12/2026','2026-12-06','2026-12-04'),{date:'2026-12-19'});
+ assert.ok(resolveEventDate('sábado 2026-12-06','2026-12-06','2026-12-04').question);
+ assert.ok(resolveEventDate('sábado o domingo','2026-12-06','2026-12-04').question);
 });

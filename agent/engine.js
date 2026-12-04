@@ -5,7 +5,7 @@ import {available,conflicts,ranked,priority,plan,occupied,classesOn,calendarConf
 import {selectTool,simulated,system} from './providers.js';
 
 const text=z.string().trim().min(1).max(240),id=z.number().int().positive(),mins=z.number().int().min(1).max(6000);
-import {calendarRequest} from './calendar-language.js';
+import {calendarRequest,resolveEventDate} from './calendar-language.js';
 
 const calendarItem=z.strictObject({title:text,category:z.enum(['Clase','Evento']),date,start:time,end:time});
 const schemas={
@@ -87,6 +87,9 @@ function execute(ctx,name,args){
  case 'proponer_evento':{
    const draft={category:'Clase',...args};
    const askFor=msg=>{s.set('runs',ctx.run,{...s.get('runs',ctx.run),calendarDraft:draft});return question(ctx,msg);};
+   const requested=resolveEventDate(ctx.input,draft.date,ctx.day);
+   if(requested.question){delete draft.date;return askFor(requested.question);}
+   draft.date=requested.date;
    if(!draft.title)return askFor('¿Cómo se llama la clase o el evento?');
    if(!draft.date)return askFor('¿Qué día quieres agendar «'+draft.title+'»?');
    if(draft.start&&!draft.end)return askFor('¿A qué hora termina «'+draft.title+'»? Empieza a las '+draft.start+'.');
@@ -172,13 +175,13 @@ export async function runAgent(s,input,{fault=false,provider}={}){
  const context=lastRun?.state==='Esperando información'?lastRun.context+'\n'+input:input;
  const run=s.add('runs',{input,context:context.slice(-4000),goal:'Interpretar la solicitud',provider:p.provider,model:p.provider==='simulado'?'Reglas de demostración':p.model,at:timestamp(),state:'Pendiente',summary:'',states:[{state:'Pendiente',at:timestamp()}]});
  s.add('messages',{conversation:1,role:'user',content:input,run});
- const ctx={s,run,fault,last:null,finished:false,finish(state,msg){this.finished=true;step(s,run,state,msg);}};
+ const ctx={s,run,input,day:today(),fault,last:null,finished:false,finish(state,msg){this.finished=true;step(s,run,state,msg);}};
  let count=0;const deadline=Date.now()+120000;
  ctx.call=(name,raw)=>{ensure(++count<=32&&Date.now()<deadline,'Se alcanzó el límite de ejecución.');ensure(Object.hasOwn(schemas,name)&&!internal.has(name),'Herramienta fuera de permisos.');
  return trace(s,run,name,raw,()=>execute(ctx,name,z.strictObject(schemas[name]).parse(clean(raw))));};
  try{
  step(s,run,'Analizando','Interpretando el objetivo.');
- const day=today();
+ const day=ctx.day;
  const direct=calendarRequest(input,lastRun?.state==='Esperando información'?lastRun.calendarDraft:null,lastRun?.calendarQuery,s.all('subjects'));
  const messages=[{role:'system',content:system+' En Managua, hoy es '+day+', mañana es '+offset(day,1)+' y pasado mañana es '+offset(day,2)+'.'},...history.map(({role,content})=>({role,content})),{role:'user',content:input}];
  for(let i=0;i<7&&!ctx.finished;i++){

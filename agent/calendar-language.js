@@ -1,6 +1,7 @@
-import {norm, today, offset, clock} from '../backend/store.js';
+import {norm, today, offset, clock, date as dateSchema} from '../backend/store.js';
 
 const weekdays = ['domingo','lunes','martes','miercoles','jueves','viernes','sabado'];
+const weekdayName=new RegExp('\\b('+weekdays.join('|')+')\\b','g');
 const dayPattern = /(?:\b(?:para\s+)?(?:(?:el|este|el pr[oó]ximo|pr[oó]ximo)\s+)?(?:pasado ma[ñn]ana|ma[ñn]ana|hoy|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo|\d{4}-\d\d-\d\d|\d{1,2}\/\d{1,2}\/\d{4}))\b/iu;
 
 export function extractDate(input, base=today()){
@@ -13,11 +14,31 @@ export function extractDate(input, base=today()){
   if(/\bmanana\b/.test(value))return offset(base,1);
   if(/\bhoy\b/.test(value))return base;
   if(/\bayer\b/.test(value))return offset(base,-1);
-  const day=value.match(/\b(domingo|lunes|martes|miercoles|jueves|viernes|sabado)\b/);
+  const day=value.match(weekdayName);
   if(day){
     const delta=(weekdays.indexOf(day[0])-new Date(base+'T12:00Z').getUTCDay()+7)%7;
     return offset(base,delta||(/\bproximo\b/.test(value)?7:0));
   }
+}
+
+// Check a provider's proposed civil date against the weekday the student actually named.
+export function resolveEventDate(input, proposed, base=today()){
+  const value=norm(input).replace(/\b(?:de|por) la manana\b/g,'');
+  const names=[...new Set(value.match(weekdayName)||[])];
+  if(!names.length)return {date:proposed};
+  const clarify={question:'¿En qué fecha exacta quieres la clase o el evento? Puedes indicarla como AAAA-MM-DD.'};
+  if(names.length>1)return clarify;
+  const expected=weekdays.indexOf(names[0]);
+  const cues=value.match(new RegExp(dayPattern,'giu'))||[];
+  const otherDates=cues.filter(cue=>!cue.match(weekdayName)).map(cue=>extractDate(cue,base));
+  if(otherDates.length){
+    const [date]=otherDates;
+    const agrees=dateSchema.safeParse(date).success&&otherDates.every(d=>d===date)&&new Date(date+'T12:00Z').getUTCDay()===expected;
+    return agrees?{date}:clarify;
+  }
+  // A qualified weekday may refer to a different week. Ask for its date instead of guessing.
+  if(/\b(?:pasad[oa]|anterior|semanas?|mes|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\b/.test(value))return clarify;
+  return {date:extractDate(value,base)};
 }
 
 const hourPart=String.raw`(\d{1,2})(?::(\d{2}))?\s*([ap]\.?\s*m\.?)?`;
@@ -44,6 +65,7 @@ function readRange(match){
 }
 
 const addVerb=/\b(?:agreg(?:a|ar|ues)|a[nñ]ad(?:e|ir|as)|agend(?:a|ar|es)|anot(?:a|ar|es)|registr(?:a|ar|es)|pon(?:er|gas)?|program(?:a|ar|es))\b/iu;
+const newClass=/^\s*(?:tengo|tendr[eé])\s+(?:una\s+)?nueva\s+clase\b/iu;
 const classWord=/\bclases?\b/;
 const newItem=/\b(?:calendario|agenda|clase|evento|reunion|tutoria|cita|taller)\b/;
 const otherItem=/\b(?:entrega|tarea|recordatorio|sesion de estudio)\b/;
@@ -61,7 +83,8 @@ function parseItem(input, previous, opening, subjects){
   const brief=previous&&!single&&!times?detail.match(briefHour):null;
   if(times||single||brief)detail=detail.replace((times||single||brief)[0],' ');
   detail=detail.replace(/^[\s,:;¿¡]+|[\s,.?!;]+$/gu,'')
-    .replace(/^(?:(?:una?|la|el|mi)\s+)?(?:clase|evento)(?:\s+de)?\s*/iu,'').trim();
+    .replace(/^(?:(?:una?|la|el|mi)\s+)?(?:clase|evento)(?:\s+de)?\s*/iu,'')
+    .replace(/^(?:de\s+|(?:ponle(?:\s+que\s+es)?|se llama|llamada)\s+)/iu,'').trim();
   const course=subjects.some(subject=>norm(subject.name)===norm(detail))||/\s[IVX]+$/.test(detail)||/^(?:calculo|algebra|fisica|quimica|matematicas|biologia|programacion)\b/.test(norm(detail));
   const isClass=classWord.test(norm(input))||(!eventWord.test(norm(input))&&course);
   const args={category:previous?.category||(isClass?'Clase':'Evento'),...previous};
@@ -81,11 +104,12 @@ function parseItem(input, previous, opening, subjects){
 export function calendarRequest(input, previous, lastQuery, subjects=[]){
   const value=norm(input);
   const date=extractDate(input);
-  const opening=[...input.matchAll(new RegExp(addVerb,'giu'))].find(m=>!(norm(m[0])==='agenda'&&/\b(?:mi|la|tu|su|una)\s+$/iu.test(input.slice(0,m.index))));
+  const datedRange=date&&range.test(input.replace(dayPattern,''));
+  const declaration=datedRange&&!/[¿?]/u.test(input)&&!/\bno\b/.test(value)?newClass.exec(input):null;
+  const opening=declaration||[...input.matchAll(new RegExp(addVerb,'giu'))].find(m=>!(norm(m[0])==='agenda'&&/\b(?:mi|la|tu|su|una)\s+$/iu.test(input.slice(0,m.index))));
   if(/\b(?:no|cancelar|cancela|olvida)\b/.test(value)&&previous)return;
   const dayOnly=/^[¿?¡!.\s]*(?:y\s*)?[¿?¡!.\s]*$/u.test(value.replace(dayPattern,''));
   if(lastQuery==='clases'&&date&&dayOnly)return ['consultar_clases',{date}];
-  const datedRange=date&&range.test(input.replace(dayPattern,''));
   if(opening&&(newItem.test(value)||datedRange)&&!otherItem.test(value)&&!/\b(?:no|como|si|por que)\b/.test(value.slice(0,opening.index))){
     if(recurrence.test(value))return ['solicitar_informacion',{question:'Para repetir una clase cada semana, añade su horario en Materias. ¿Quieres registrar una sola fecha en el calendario?'}];
     return ['proponer_evento',parseItem(input,null,opening,subjects)];
