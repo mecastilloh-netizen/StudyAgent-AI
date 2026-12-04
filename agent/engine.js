@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {isDeepStrictEqual} from 'node:util';
 import {ensure,norm,today,offset,date,time,types,timestamp,saveActivity,log,activitySchema} from '../backend/store.js';
 import {available,conflicts,ranked,priority,plan,occupied} from './planner.js';
 import {selectTool,simulated,system} from './providers.js';
@@ -132,7 +133,7 @@ export function decide(s,id,decision,modified){
  let details;
  if(a.kind.includes('actividad')){
  const {target,original,originalSubtasks,...form}=value;const old=a.value.target;
- ensure(!old||JSON.stringify(s.get('activities',old))===JSON.stringify(a.value.original),'La actividad cambió desde la propuesta.');
+ ensure(!old||isDeepStrictEqual(s.get('activities',old),a.value.original),'La actividad cambió desde la propuesta.');
  if(old){const current=s.all('subtasks').filter(x=>x.activity===old).map(({title,done})=>({title,done}));ensure(JSON.stringify(current)===JSON.stringify(a.value.originalSubtasks||a.value.subtasks),'Las subtareas cambiaron desde la propuesta.');}
  const data=activitySchema.parse(form);ensure(data.due>=today(),'La fecha ya pasó.');
  details=trace(s,r,old?'actualizar_actividad':'crear_actividad',{id},()=>result('Actividad guardada.',{id:saveActivity(s,data,old)})).datos;
