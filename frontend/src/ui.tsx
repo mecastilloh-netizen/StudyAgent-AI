@@ -1,5 +1,5 @@
-import React,{useEffect,useRef} from 'react';
-import {X,ArrowUpRight,CheckCircle2,Clock3} from 'lucide-react';
+import React,{useEffect,useRef,useState} from 'react';
+import {CircleAlert,X,ArrowUpRight,CheckCircle2,Clock3} from 'lucide-react';
 import {Activity,State,dayText} from './data';
 export function ClockArtwork({variant}:{variant:'hero'|'agenda'}){
  return <div className={'clock-art '+variant+'-art'} aria-hidden="true">
@@ -11,6 +11,23 @@ export function ClockArtwork({variant}:{variant:'hero'|'agenda'}){
        <i className="clock-hand short"/><i className="clock-hand long"/>
      </div>
    </div>
+ </div>;
+}
+
+export type Notice = {id:number; message:string; kind:'success'|'error'};
+
+export function Toast({notice}:{notice:Notice}){
+ const [open,setOpen]=useState(true);
+ useEffect(()=>{
+   const timer=window.setTimeout(()=>setOpen(false),6500);
+   return ()=>window.clearTimeout(timer);
+ },[]);
+ const error=notice.kind==='error';
+ const Icon=error?CircleAlert:CheckCircle2;
+ return <div className="toast" data-kind={notice.kind} hidden={!open} inert={!open} onClick={()=>setOpen(false)}>
+   <Icon size={19} aria-hidden="true"/>
+   <span role={error?'alert':'status'}>{notice.message}</span>
+   <button className="icon" aria-label="Cerrar aviso"><X size={16}/></button>
  </div>;
 }
 
