@@ -27,6 +27,18 @@ try{
  assert.equal((await h.state()).messages.length,before);
  await editor.press('Enter');await page.getByText('Completado',{exact:true}).first().waitFor();
  assert.equal(await editor.inputValue(),'');checks.push('Sugerencias editables, salto de línea y envío con Enter');await shot('09-agente');
+
+ await editor.fill('Agrega al calendario mañana una clase de Cálculo I de 8pm a 9pm');
+ await editor.press('Enter');await button('Modificar').click();
+ await page.getByLabel('Fin',{exact:true}).fill('21:15');await button('Aprobar cambios').click();
+ await page.waitForFunction(()=>!document.querySelector('dialog'));
+ await nav('Calendario');await button('Día').click();await button('Siguiente').click();
+ const clase=page.locator('.line').filter({hasText:'Cálculo I'});
+ await clase.getByText('20:00–21:15 · Clase',{exact:true}).waitFor();
+ await nav('Agente');await editor.fill('¿Qué clases tengo mañana?');await editor.press('Enter');
+ await page.locator('.bubble.assistant').filter({hasText:'20:00–21:15 · Cálculo I'}).waitFor();
+ checks.push('Clases puntuales desde el chat, edición antes de aprobar y consulta del horario');
+
  await nav('Configuración');await page.getByLabel('Tema',{exact:true}).selectOption('oscuro');await button('Guardar preferencias').click();await page.waitForFunction(()=>document.documentElement.dataset.theme==='oscuro');const download=page.waitForEvent('download');await button('Exportar JSON').click();assert.match((await download).suggestedFilename(),/json$/);await nav('Resumen');await shot('06-oscuro');checks.push('Tema oscuro y exportación');
  await page.getByLabel('Espacio de trabajo',{exact:true}).selectOption('personal');await page.getByText('Espacio personal',{exact:true}).waitFor();assert.equal(await page.locator('.row').count(),0);
  await page.getByLabel('Espacio de trabajo',{exact:true}).selectOption('demo');await nav('Configuración');await page.getByLabel('Tema',{exact:true}).selectOption('claro');await button('Guardar preferencias').click();

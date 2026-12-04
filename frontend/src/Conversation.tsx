@@ -4,6 +4,9 @@ import {State} from './data';
 
 const prompts = [
   '¿Qué hago primero?',
+  '¿Qué clases tengo hoy?',
+  '¿Cuál es mi próxima entrega?',
+  'Agrega una clase al calendario',
   'Organiza mi semana',
   'Quiero registrar una entrega',
 ];

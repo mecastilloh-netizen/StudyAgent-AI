@@ -1,11 +1,15 @@
 import {z} from 'zod';
 import {isDeepStrictEqual} from 'node:util';
-import {ensure,norm,today,offset,date,time,types,timestamp,saveActivity,log,activitySchema} from '../backend/store.js';
-import {available,conflicts,ranked,priority,plan,occupied} from './planner.js';
+import {ensure,norm,today,offset,date,time,minute,clock,types,timestamp,saveActivity,log,activitySchema} from '../backend/store.js';
+import {available,conflicts,ranked,priority,plan,occupied,classesOn,calendarConflicts} from './planner.js';
 import {selectTool,simulated,system} from './providers.js';
 
 const text=z.string().trim().min(1).max(240),id=z.number().int().positive(),mins=z.number().int().min(1).max(6000);
+import {calendarRequest} from './calendar-language.js';
+
+const calendarItem=z.strictObject({title:text,category:z.enum(['Clase','Evento']),date,start:time,end:time});
 const schemas={
+ consultar_clases:{date:date.optional()},consultar_proxima_entrega:{},proponer_evento:calendarItem.partial().shape,crear_evento:{id},
  orientar_estudiante:{},
  listar_actividades:{},buscar_actividad:{query:text},consultar_materias:{},consultar_calendario:{date:date.optional()},
  consultar_disponibilidad:{from:date.optional(),until:date.optional(),minutes:mins.optional()},
@@ -17,13 +21,19 @@ const schemas={
 };
 const descriptions={listar_actividades:'Consultar y ordenar pendientes por prioridad y vencimiento.',proponer_actividad:'Preparar el alta de una actividad; conserva los campos faltantes sin inventarlos.',proponer_horario_estudio:'Preparar sesiones de estudio. Usa semana para distribuir pendientes, sesion para una reserva.',registrar_resultado:'Finalizar la consulta usando los datos recuperados.',solicitar_informacion:'Pedir al estudiante el dato que falta.'};
 descriptions.orientar_estudiante='Explicar cómo puedo ayudar con un ejemplo basado en los pendientes del estudiante.';
-const internal=new Set(['solicitar_aprobacion','crear_actividad','actualizar_actividad','reprogramar_actividad','crear_recordatorio']);
+Object.assign(descriptions,{
+ consultar_clases:'Listar las clases semanales y puntuales de un día, ordenadas por hora.',
+ consultar_proxima_entrega:'Consultar las entregas pendientes con la fecha de vencimiento más cercana a partir de hoy y señalar atrasos.',
+ proponer_evento:'Proponer una clase o un evento puntual en el calendario. Indica título, categoría Clase o Evento, fecha local, inicio y fin en HH:MM. No requiere una actividad previa.'
+});
+const internal=new Set(['crear_evento','solicitar_aprobacion','crear_actividad','actualizar_actividad','reprogramar_actividad','crear_recordatorio']);
 export const tools=Object.entries(schemas).filter(([k])=>!internal.has(k)).map(([name,shape])=>({type:'function',function:{name,description:descriptions[name]||name.replaceAll('_',' '),parameters:z.toJSONSchema(z.strictObject(shape))}}));
 const record=z.looseObject({id});
 const interval=z.looseObject({start:time,minutes:mins});
 const proposal=z.strictObject({id,kind:text,value:z.record(z.string(),z.json())});
 const planning=z.strictObject({slots:z.array(interval),unplaced:z.array(z.object({title:text,minutes:mins}))});
 const outputs={
+ consultar_clases:z.array(interval),consultar_proxima_entrega:z.object({proximas:z.array(record),atrasadas:z.array(record)}),proponer_evento:proposal.nullable(),crear_evento:id,
  orientar_estudiante:z.object({pendientes:z.number().int().nonnegative(),primera:record.nullable()}),
  listar_actividades:z.array(record),buscar_actividad:z.array(record),consultar_materias:z.array(record),consultar_calendario:z.array(interval),
  consultar_disponibilidad:z.array(interval),detectar_conflictos:z.array(text),calcular_prioridad:z.enum(['Alta','Media','Baja']),estimar_carga_academica:z.number().int().nonnegative(),
@@ -58,6 +68,34 @@ function propose(ctx,kind,value,reason,source){
 function execute(ctx,name,args){
  const {s,call}=ctx;
  switch(name){
+ case 'consultar_clases':{
+   s.set('runs',ctx.run,{...s.get('runs',ctx.run),calendarQuery:'clases'});
+   const day=args.date||today(), classes=classesOn(s,day);
+   const lines=classes.map(c=>c.start+'–'+clock(minute(c.start)+c.minutes)+' · '+c.title);
+   return result(classes.length?'Tus clases del '+day+':\n'+lines.join('\n'):'No tienes clases registradas para el '+day+'.',classes);
+ }
+ case 'consultar_proxima_entrega':{
+   const day=today(), pending=s.all('activities').filter(a=>!a.done).sort((a,b)=>a.due.localeCompare(b.due)||a.id-b.id);
+   const upcoming=pending.filter(a=>a.due>=day), atrasadas=pending.filter(a=>a.due<day);
+   const proximas=upcoming.filter(a=>a.due===upcoming[0].due);
+   const titles=list=>list.map(a=>'«'+a.title+'»').join(', ');
+   const due=proximas[0]?.due;
+   let reply=due?(proximas.length===1?'La entrega más próxima es ':'Las próximas entregas son ')+titles(proximas)+(due===day?' para hoy':' para el '+due)+'.':'No tienes entregas pendientes con vencimiento desde hoy.';
+   if(atrasadas.length)reply+=' Tienes '+atrasadas.length+' pendiente'+(atrasadas.length===1?'':'s')+' fuera de plazo. La más antigua es «'+atrasadas[0].title+'» ('+atrasadas[0].due+').';
+   return result(reply,{proximas,atrasadas});
+ }
+ case 'proponer_evento':{
+   const draft={category:'Clase',...args};
+   const askFor=msg=>{s.set('runs',ctx.run,{...s.get('runs',ctx.run),calendarDraft:draft});return question(ctx,msg);};
+   if(!draft.title)return askFor('¿Cómo se llama la clase o el evento?');
+   if(!draft.date)return askFor('¿Qué día quieres agendar «'+draft.title+'»?');
+   if(draft.start&&!draft.end)return askFor('¿A qué hora termina «'+draft.title+'»? Empieza a las '+draft.start+'.');
+   if(draft.end&&!draft.start)return askFor('¿A qué hora empieza «'+draft.title+'»? Termina a las '+draft.end+'.');
+   if(!draft.start||!draft.end||draft.end<=draft.start)return askFor('¿A qué hora empieza y termina «'+draft.title+'»? Por ejemplo, de 20:00 a 21:00 del mismo día.');
+   const conflicts=calendarConflicts(s,{...draft,minutes:minute(draft.end)-minute(draft.start)});
+   if(conflicts.length)return askFor('Ese horario no está disponible ('+conflicts.join(', ')+'). ¿Qué otra fecha u horario te sirve para «'+draft.title+'»?');
+   return propose(ctx,'Agregar al calendario',draft,draft.category+' «'+draft.title+'» el '+draft.date+', de '+draft.start+' a '+draft.end+'.','Calendario local · una sola fecha.');
+ }
  case 'orientar_estudiante':{
    const pending=call('listar_actividades',{}).datos;
    const first=pending[0];
@@ -66,7 +104,7 @@ function execute(ctx,name,args){
      const nextStep=first.due<today()?'Esa fecha ya pasó. ¿Sigue pendiente o ya la entregaste?':'Puedes preguntarme por qué va primero o pedirme que busque un hueco para estudiarla.';
      example='Por ejemplo, tienes «'+first.title+'», con fecha de entrega '+first.due+' y '+first.minutes+' minutos estimados. '+nextStep;
    }
-   return result('Puedo ayudarte a decidir qué entrega atender primero, revisar tus plazos y encontrar tiempo para estudiar. '+example,{pendientes:pending.length,primera:first||null});
+   return result('Puedo ayudarte a decidir qué entrega atender primero, consultar tus clases y agendar una clase o un evento. '+example,{pendientes:pending.length,primera:first||null});
  }
  case 'consultar_materias':{const a=s.all('subjects');return result(a.length+' materias. '+readable(a),a);}
  case 'listar_actividades':{
@@ -141,10 +179,13 @@ export async function runAgent(s,input,{fault=false,provider}={}){
  try{
  step(s,run,'Analizando','Interpretando el objetivo.');
  const day=today();
+ const direct=calendarRequest(input,lastRun?.state==='Esperando información'?lastRun.calendarDraft:null,lastRun?.calendarQuery,s.all('subjects'));
  const messages=[{role:'system',content:system+' En Managua, hoy es '+day+', mañana es '+offset(day,1)+' y pasado mañana es '+offset(day,2)+'.'},...history.map(({role,content})=>({role,content})),{role:'user',content:input}];
  for(let i=0;i<7&&!ctx.finished;i++){
  let choice;
- if(p.provider==='simulado'){
+ if(direct){
+ const [name,args]=i?['registrar_resultado',{}]:direct;choice={name,args};
+ }else if(p.provider==='simulado'){
  const [name,args]=i?['registrar_resultado',{}]:simulated(context,s.all('subjects'),s.all('activities'));choice={name,args};
  }else choice=await selectTool(p,messages,tools,AbortSignal.timeout(Math.max(1,deadline-Date.now())));
  if(choice.reply){
@@ -185,6 +226,11 @@ export function decide(s,id,decision,modified){
  if(old){const current=s.all('subtasks').filter(x=>x.activity===old).map(({title,done})=>({title,done}));ensure(JSON.stringify(current)===JSON.stringify(a.value.originalSubtasks||a.value.subtasks),'Las subtareas cambiaron desde la propuesta.');}
  const data=activitySchema.parse(form);ensure(data.due>=today(),'La fecha ya pasó.');
  details=trace(s,r,old?'actualizar_actividad':'crear_actividad',{id},()=>result('Actividad guardada.',{id:saveActivity(s,data,old)})).datos;
+ }else if(a.kind==='Agregar al calendario'){
+ const v=calendarItem.parse(value);ensure(v.end>v.start,'La hora de fin debe ser posterior al inicio.');
+ const minutes=minute(v.end)-minute(v.start);
+ const issues=calendarConflicts(s,{...v,minutes});ensure(!issues.length,'Conflicto al aprobar: '+issues.join(', '));
+ details=trace(s,r,'crear_evento',{id},()=>result('Guardado en el calendario.',s.add('events',{title:v.title,category:v.category,date:v.date,start:v.start,minutes}))).datos;
  }else if(a.kind==='Plan de estudio'){
  const slots=z.array(slotSchema).min(1).max(60).parse(value.slots);
  ensure(slots.length===a.value.slots.length,'Mantén el número de bloques de la propuesta.');

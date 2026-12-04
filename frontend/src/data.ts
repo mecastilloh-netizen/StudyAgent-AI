@@ -7,7 +7,7 @@ export type Pref={id?:number;provider:string;model:string;theme:string;start:str
 export type Run={id:number;input:string;goal:string;state:string;summary:string;model:string;provider:string;at:string;states:{state:string;at:string}[]};
 export type Call={run:number;id:number;name:string;ok:boolean;args:unknown;result?:{resumen:string;datos:unknown};error?:string;ms:number};
 export type Proposal={id:number;run:number;kind:string;value:Record<string,any>;reason:string;source:string;state:string};
-export type State={subjects:Subject[];activities:Activity[];subtasks:Sub[];events:Slot[];sessions:Slot[];preferences:Pref[];runs:Run[];calls:Call[];approvals:Proposal[];audit:{run:number;id:number;action:string;detail:unknown;at:string}[];messages:{run:number;role:string;content:string;id:number}[];notifications:{title:string;date?:string;id:number}[]};
+export type State={subjects:Subject[];activities:Activity[];subtasks:Sub[];events:(Omit<Slot,'activity'> & {category?:'Clase'|'Evento'})[];sessions:Slot[];preferences:Pref[];runs:Run[];calls:Call[];approvals:Proposal[];audit:{run:number;id:number;action:string;detail:unknown;at:string}[];messages:{run:number;role:string;content:string;id:number}[];notifications:{title:string;date?:string;id:number}[]};
 export let session:{token:string;today:string;ollamaModel:string;compatibleModel:string};
 export async function init(){session=await(await fetch('/api/session')).json();}
 export async function api(space:Space,path:string,method='GET',body?:unknown){const r=await fetch('/api/'+space+'/'+path,{method,headers:{'Content-Type':'application/json','X-Study-Token':session.token},...(body?{body:JSON.stringify(body)}:{})});const data=await r.json();if(!r.ok)throw new Error(data.error||'Ocurrió un error.');return data;}

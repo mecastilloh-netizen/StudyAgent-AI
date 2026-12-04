@@ -26,6 +26,8 @@ El selector lateral permite alternar entre **Perfil de demostración** y **Mi es
 
 En **Agente**, el botón **Usar IA local** cambia el espacio de simulación a Ollama. Puedes empezar por «¿Cómo me puedes ayudar?», seguir con «Tengo media hora, ¿qué pendiente merece atención?» y preguntar por el motivo. El chat usa los mensajes recientes y consulta la agenda cuando necesita tus datos. Las propuestas se revisan en Aprobaciones. La pantalla **Demostración académica** mantiene sus escenarios reproducibles por reglas.
 
+Puedes pedir «Agrega este viernes Cálculo I a mi calendario de 8pm a 9pm», revisar el horario y aprobarlo. «¿Qué clases tengo hoy?» reúne las clases semanales de Materias y las puntuales del calendario. «¿Qué tarea vence antes?» muestra el próximo vencimiento y señala las entregas atrasadas. Estas consultas directas también funcionan sin conexión al modelo.
+
 ## Exposición
 
 Abre Demostración académica, pulsa **Reiniciar demo** y elige un escenario. Revisa la entrada, ejecuta, abre las llamadas y comprueba la decisión. En el segundo caso responde con una fecha futura ISO. En el quinto, rechaza el cambio y compara las sesiones. Las fechas se calculan a partir del día en Managua. El [guion](docs/presentacion/guion.md) indica el orden sugerido y cómo repartir la exposición.

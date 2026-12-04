@@ -4,17 +4,28 @@ export function priority(due,minutes){
  return days<=2||(days<=5&&minutes>=120)?'Alta':days<=7?'Media':'Baja';
 }
 export function ranked(s){return s.all('activities').filter(a=>!a.done).sort((a,b)=>({Alta:0,Media:1,Baja:2}[a.priority]-{Alta:0,Media:1,Baja:2}[b.priority])||a.due.localeCompare(b.due)||b.minutes-a.minutes);}
-export function occupied(s,date,ignore=[],extra=[]){
+function weeklyClasses(s,date){
  const day=new Date(date+'T12:00Z').getUTCDay();
- const classes=s.all('subjects').flatMap(x=>x.classes.filter(c=>c.weekday===day).map(c=>({title:x.name,start:c.start,minutes:minute(c.end)-minute(c.start)})));
- return [...classes,...s.all('events').filter(x=>x.date===date),...s.all('sessions').filter(x=>x.date===date&&!ignore.includes(x.id)),...extra.filter(x=>x.date===date)];
+ return s.all('subjects').flatMap(x=>x.classes.filter(c=>c.weekday===day).map(c=>({title:x.name,start:c.start,minutes:minute(c.end)-minute(c.start)})));
 }
-export function conflicts(s,slot,ignore=[],extra=[]){
- const p=s.get('preferences',1), from=minute(slot.start), end=from+slot.minutes;
+export function classesOn(s,date){
+ return [...weeklyClasses(s,date),...s.all('events').filter(x=>x.category==='Clase'&&x.date===date)].sort((a,b)=>a.start.localeCompare(b.start));
+}
+export function occupied(s,date,ignore=[],extra=[]){
+ return [...weeklyClasses(s,date),...s.all('events').filter(x=>x.date===date),...s.all('sessions').filter(x=>x.date===date&&!ignore.includes(x.id)),...extra.filter(x=>x.date===date)];
+}
+export function calendarConflicts(s,slot,ignore=[],extra=[]){
+ const from=minute(slot.start), end=from+slot.minutes;
  const reasons=occupied(s,slot.date,ignore,extra).filter(x=>minute(x.start)<end&&minute(x.start)+x.minutes>from).map(x=>x.title);
- const sessions=[...s.all('sessions').filter(x=>!ignore.includes(x.id)),...extra].filter(x=>x.date===slot.date);
+
  const now=new Intl.DateTimeFormat('en-GB',{timeZone:'America/Managua',hour:'2-digit',minute:'2-digit'}).format(new Date());
  if(slot.date<today()||(slot.date===today()&&slot.start<=now))reasons.push('Horario transcurrido');
+ return reasons;
+}
+export function conflicts(s,slot,ignore=[],extra=[]){
+ const reasons=calendarConflicts(s,slot,ignore,extra);
+ const p=s.get('preferences',1),from=minute(slot.start),end=from+slot.minutes;
+ const sessions=[...s.all('sessions').filter(x=>!ignore.includes(x.id)),...extra].filter(x=>x.date===slot.date);
  if(!p.days.includes(new Date(slot.date+'T12:00Z').getUTCDay())||from<minute(p.start)||end>minute(p.end)) reasons.push('Fuera de disponibilidad');
  if(sessions.reduce((n,x)=>n+x.minutes,slot.minutes)>p.maxMinutes) reasons.push('Máximo diario');
  return reasons;

@@ -1,17 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { norm,today,offset } from '../backend/store.js';
+import { norm } from '../backend/store.js';
 export const system=readFileSync(new URL('./system.txt',import.meta.url),'utf8');
-export function extractDate(input){
- const t=norm(input); const iso=t.match(/\b\d{4}-\d\d-\d\d\b/g);if(iso)return iso.at(-1);
- const numeric=t.match(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/);
- if(numeric)return numeric[3]+'-'+numeric[2].padStart(2,'0')+'-'+numeric[1].padStart(2,'0');
- if(t.includes('pasado manana'))return offset(today(),2);
- if(t.includes('manana'))return offset(today(),1);
- if(/\bhoy\b/.test(t))return today();
- const days=['domingo','lunes','martes','miercoles','jueves','viernes','sabado'];
- const i=days.findIndex(d=>t.includes(d));
- if(i>=0)return offset(today(),(i-new Date(today()+'T12:00Z').getUTCDay()+7)%7||7);
-}
+import {extractDate} from './calendar-language.js';
+export {extractDate};
 function duration(input){
  const t=norm(input);
  const m=t.match(/(\d+(?:[.,]\d+)?|una?|dos|tres)\s*(horas?|h\b|minutos?|min\b)/);
