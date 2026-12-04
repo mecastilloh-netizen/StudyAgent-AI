@@ -146,3 +146,20 @@ test('Una fecha propuesta por el modelo respeta el día escrito o solicita aclar
  assert.ok(resolveEventDate('sábado 2026-12-06','2026-12-06','2026-12-04').question);
  assert.ok(resolveEventDate('sábado o domingo','2026-12-06','2026-12-04').question);
 });
+
+test('Una indicación de nombre se separa del título en la propuesta y en el calendario',async t=>{
+ t.mock.timers.enable({apis:['Date'],now:new Date('2026-12-04T16:30:00Z')});
+ const s=fixture();
+ try{
+   const input='QUiero que para mañana agregues una clase desde las 10am hasta las 11am, que se llame robotica';
+   const run=await runAgent(s,input,{provider:'ollama'});
+   assert.equal(run.summary,'Clase «robotica» el 2026-12-05, de 10:00 a 11:00. Revisa los cambios antes de aplicarlos.');
+   const [proposal]=s.all('approvals');
+   assert.deepEqual(proposal.value,{title:'robotica',category:'Clase',date:'2026-12-05',start:'10:00',end:'11:00'});
+   decide(s,proposal.id,'aprobar');
+   assert.equal(s.all('events').at(-1).title,'robotica');
+   assert.equal(calendarRequest('Agrega una clase llamada «Robótica, nivel II» para mañana')[1].title,'Robótica, nivel II');
+   assert.equal(calendarRequest('Agrega una clase que se llame para mañana')[1].title,undefined);
+   assert.equal(calendarRequest('Que se llame: Robótica móvil',{category:'Clase',date:'2026-12-05'})[1].title,'Robótica móvil');
+ }finally{s.db.close();}
+});

@@ -5,7 +5,7 @@ import {available,conflicts,ranked,priority,plan,occupied,classesOn,calendarConf
 import {selectTool,simulated,system} from './providers.js';
 
 const text=z.string().trim().min(1).max(240),id=z.number().int().positive(),mins=z.number().int().min(1).max(6000);
-import {calendarRequest,resolveEventDate} from './calendar-language.js';
+import {calendarRequest,cleanEventTitle,resolveEventDate} from './calendar-language.js';
 
 const calendarItem=z.strictObject({title:text,category:z.enum(['Clase','Evento']),date,start:time,end:time});
 const schemas={
@@ -206,6 +206,9 @@ export async function runAgent(s,input,{fault=false,provider}={}){
  }
  if(!i||choice.name.startsWith('proponer'))s.set('runs',run,{...s.get('runs',run),goal:descriptions[choice.name]||choice.name.replaceAll('_',' ')});
  step(s,run,'Consultando herramientas',choice.name);
+ if(!direct&&choice.name==='proponer_evento'&&typeof choice.args?.title==='string'){
+   choice.args={...choice.args,title:cleanEventTitle(choice.args.title)};
+ }
  ctx.last=ctx.call(choice.name,choice.args);
  ctx.lastTool=choice.name;
  if(choice.assistant){messages.push(choice.assistant,{role:'tool',...(p.provider==='ollama'?{tool_name:choice.name}:{tool_call_id:choice.id}),content:JSON.stringify(ctx.last).slice(0,12000)});}

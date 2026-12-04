@@ -72,6 +72,13 @@ const otherItem=/\b(?:entrega|tarea|recordatorio|sesion de estudio)\b/;
 const eventWord=/\b(?:evento|reunion|tutoria|cita|taller)\b/;
 const recurrence=/\b(?:todos los|cada|semanalmente|todas las semanas)\b/;
 
+export function cleanEventTitle(detail){
+  const name=detail.trim().replace(/^[\s,:;¿¡]+/u,'')
+    .replace(/^(?:y\s+)?(?:que\s+se\s+llame|se\s+llama|ll[aá]ma(?:la|lo)|llamad[ao]|con\s+el\s+nombre\s+de|ponle(?:\s+(?:que\s+es|de\s+nombre))?)\b[\s,:;]*/iu,'')
+    .trim();
+  return name.replace(/^(?:«(.*)»|“(.*)”|"(.*)")$/u,(_,guillemet,curly,plain)=>guillemet??curly??plain).trim();
+}
+
 function parseItem(input, previous, opening, subjects){
   const date=extractDate(input);
   let detail=opening?input.slice(opening.index+opening[0].length):input;
@@ -84,11 +91,12 @@ function parseItem(input, previous, opening, subjects){
   if(times||single||brief)detail=detail.replace((times||single||brief)[0],' ');
   detail=detail.replace(/^[\s,:;¿¡]+|[\s,.?!;]+$/gu,'')
     .replace(/^(?:(?:una?|la|el|mi)\s+)?(?:clase|evento)(?:\s+de)?\s*/iu,'')
-    .replace(/^(?:de\s+|(?:ponle(?:\s+que\s+es)?|se llama|llamada)\s+)/iu,'').trim();
+    .replace(/^de\s+/iu,'');
+  detail=cleanEventTitle(detail);
   const course=subjects.some(subject=>norm(subject.name)===norm(detail))||/\s[IVX]+$/.test(detail)||/^(?:calculo|algebra|fisica|quimica|matematicas|biologia|programacion)\b/.test(norm(detail));
   const isClass=classWord.test(norm(input))||(!eventWord.test(norm(input))&&course);
   const args={category:previous?.category||(isClass?'Clase':'Evento'),...previous};
-  if(detail&&(opening||!previous?.title))args.title=detail.replace(/^se llama\s+/iu,'').trim();
+  if(detail&&(opening||!previous?.title))args.title=detail;
   if(date)args.date=date;
   if(single||brief){
     const [,verb,h,m,period]=single||[brief[0],previous.start?'termina':'empieza',...brief.slice(1)];
