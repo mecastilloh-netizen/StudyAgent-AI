@@ -46,6 +46,11 @@ function deliveryTool(turns,subjects){
 
 export function simulated(input,subjects,activities=[]){
  const turns=input.split('\n').map(line=>line.trim()).filter(Boolean);
+ const latest=norm(turns.at(-1)||'').replace(/[¿?¡!.\\]+/g,'').trim();
+ if(/^(hola(?:\b|$)|buen[oa]s? (?:dias|tardes|noches)|(?:en |con )?que (?:puedes hacer|me (?:puedes ayudar|ayudas))|como (?:me (?:puedes ayudar|ayudas)|funcionas)|ayuda$|no se por donde empezar)/.test(latest)){
+   return ['orientar_estudiante',{}];
+ }
+ if(/^(?:y )?por que\b/.test(latest))return ['listar_actividades',{}];
  const opening=turns.findLastIndex(line=>deliveryOpening.test(line));
  if(opening>=0){
    const latest=turns.at(-1);
@@ -70,22 +75,31 @@ export function simulated(input,subjects,activities=[]){
  const quoted=input.match(/[«“"]([^»”"]+)[»”"]/);
  if(type||quoted){const title=quoted?.[1]||input.split(/[.,\n]| para | con fecha | el próximo | mañana/i)[0].replace(/^.*?(proyecto|examen|exposición|investigación|tarea|actividad personal)/i,'$1').trim();
  return ['proponer_actividad',{title,subject,due,minutes,type:type||'Tarea'}];}
- return ['solicitar_informacion',{question:'¿Quieres registrar una entrega, consultar tus prioridades o planificar una sesión?'}];
+ return ['orientar_estudiante',{}];
 }
 export async function selectTool(p,messages,tools,signal){
  const local=p.provider==='ollama';
  const url=(local?(process.env.OLLAMA_URL||'http://127.0.0.1:11434'):(process.env.COMPATIBLE_URL||'http://127.0.0.1:1234/v1')).replace(/\/$/,'')+(local?'/api/chat':'/chat/completions');
  const headers={'Content-Type':'application/json'};
  if(!local&&process.env.COMPATIBLE_API_KEY)headers.Authorization='Bearer '+process.env.COMPATIBLE_API_KEY;
- const body={model:p.model,messages,tools,stream:false,...(local?{think:false,options:{temperature:0,num_ctx:8192,num_predict:450}}:{tool_choice:'required',temperature:0})};
+ const body={model:p.model,messages,tools,stream:false,...(local?{options:{temperature:0.25,num_ctx:8192,num_predict:1600}}:{tool_choice:'auto',temperature:0.25})};
  const request={method:'POST',headers,body:JSON.stringify(body),signal};
- let r=await fetch(url,request);
+ let r;
+ try{r=await fetch(url,request);}catch(error){
+   if(local&&!signal.aborted)throw new Error('No pude conectar con Ollama. Abre Ollama en tu equipo y vuelve a enviar el mensaje.');
+   throw error;
+ }
  if([502,503,504].includes(r.status)&&!signal.aborted)r=await fetch(url,request);
  if(!r.ok)throw new Error('El proveedor devolvió HTTP '+r.status+'. Revisa modelo y configuración.');
  const data=await r.json(),message=local?data.message:data.choices?.[0]?.message;
  const call=message?.tool_calls?.[0];
- if(!call&&messages.at(-1)?.role==='tool')return {name:'registrar_resultado',args:{}};
- if(!call)throw new Error('El modelo no seleccionó una herramienta verificable.');
+ if(!call){
+   // Some compatible endpoints embed private reasoning in content instead of a separate field.
+   const reply=typeof message?.content==='string'?message.content.replace(/<think\b[^>]*>[\s\S]*?(?:<\/think>|$)/gi,'').trim():'';
+   if(reply)return {reply};
+   if(messages.at(-1)?.role==='tool')return {name:'registrar_resultado',args:{}};
+   throw new Error('El modelo terminó sin una respuesta visible. Vuelve a intentarlo.');
+ }
  const args=typeof call.function.arguments==='string'?JSON.parse(call.function.arguments):call.function.arguments;
- return {name:call.function.name,args,id:call.id||'call_'+messages.length,assistant:{role:'assistant',content:'',tool_calls:[call]}};
+ return {name:call.function.name,args,id:call.id||'call_'+messages.length,assistant:{role:'assistant',content:'',...(local&&message.thinking?{thinking:message.thinking}:{}),tool_calls:[call]}};
 }

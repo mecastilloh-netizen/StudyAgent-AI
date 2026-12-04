@@ -1,4 +1,4 @@
-import React,{useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import {Activity as Pulse,ArrowRight,Check,ChevronDown,Database,FlaskConical,GitBranch,Play,RotateCcw,Send,ShieldCheck,Sparkles,X} from 'lucide-react';
 import {State,Proposal,Run,session,scenarios,scenarioTitles,Space,shift} from './data';
 import {Pill,Empty,Modal,Section} from './ui';
@@ -15,10 +15,22 @@ export type Ask=(input:string,extras?:Record<string,unknown>)=>Promise<void>;
 export function AgentView({s,save,ask,busy,demo=false,space,reset}:{s:State;save:Mutate;ask:Ask;busy:boolean;demo?:boolean;space:Space;reset:()=>Promise<void>}){
  const [input,set]=useState(''),[index,choose]=useState(0),[focus,setFocus]=useState('Objetivo');
  const r=s.runs.at(-1),a=s.approvals.find(x=>x.run===r?.id);
+ const chat=useRef<HTMLDivElement>(null);
+ useEffect(()=>{
+   const panel=chat.current;
+   const latest=panel?.lastElementChild;
+   if(panel&&latest)panel.scrollTop=panel.scrollHeight-latest.clientHeight;
+ },[s.messages.length]);
  const scene=scenarios(session.today)[index];
+ const enableLocal=async()=>{
+   const {id,...preferences}=s.preferences[0];
+   await save('preferences','PUT',{...preferences,provider:'ollama',model:session.ollamaModel},'IA local seleccionada');
+ };
  const send=async()=>{if(!input.trim())return;await ask(input,demo?{simulation:true}:{});set('');};
  return <><div className="two"><div className="stack">{demo&&<Section title="Escenarios de prueba"><label>Selecciona un escenario<select aria-label="Selecciona un escenario" value={index} onChange={e=>choose(+e.target.value)}>{scenarioTitles.map((x,i)=><option key={x} value={i}>{i+1}. {x}</option>)}</select></label><blockquote>{scene}</blockquote><div className="actions"><button disabled={busy||space!=='demo'} className="primary" onClick={()=>ask(scene,{simulation:true,fault:index===5})}><Play size={15}/>Ejecutar escenario</button><button disabled={busy} onClick={reset}><RotateCcw size={15}/>Reiniciar demo</button></div><small>Interpretación simulada por reglas. Las consultas y escrituras usan la base ficticia.</small></Section>}
- <Section title={demo?'Conversación del escenario':'Conversación'}><div className="chat">{s.messages.length?s.messages.slice(-10).map(m=><div key={m.id} className={'bubble '+m.role}><small>{m.role==='user'?'Estudiante':'StudyAgent'}</small>{m.content}</div>):<Empty>Escribe una entrega o pide ayuda para distribuir tus horas de estudio.</Empty>}</div><form onSubmit={e=>{e.preventDefault();void send();}}><label>Mensaje<textarea placeholder={demo?'Responde al agente…':'¿Qué necesitas organizar?'} value={input} onChange={e=>set(e.target.value)} maxLength={2000}/></label><div className="spread"><small>{busy?'Procesando solicitud…':demo||s.preferences[0].provider==='simulado'?'Modo simulado':'Proveedor · '+s.preferences[0].model}</small><button disabled={busy||!input.trim()} className="primary"><Send size={15}/>Enviar</button></div></form></Section></div>
+ <Section title={demo?'Conversación del escenario':'Conversación'}>
+ {!demo&&s.preferences[0].provider==='simulado'&&<div className="line"><small>Este chat usa reglas. Con Ollama puedes conversar y pedir explicaciones.</small><button disabled={busy} onClick={enableLocal}>Usar IA local</button></div>}
+ <div className="chat" ref={chat}>{s.messages.length?s.messages.slice(-10).map(m=><div key={m.id} className={'bubble '+m.role}><small>{m.role==='user'?'Estudiante':'StudyAgent'}</small>{m.content}</div>):<Empty>Escribe una entrega o pide ayuda para distribuir tus horas de estudio.</Empty>}</div><form onSubmit={e=>{e.preventDefault();void send();}}><label>Mensaje<textarea placeholder={demo?'Responde al agente…':'¿En qué te puedo ayudar?'} value={input} onChange={e=>set(e.target.value)} maxLength={2000}/></label><div className="spread"><small>{busy?'Preparando respuesta…':demo||s.preferences[0].provider==='simulado'?'Simulación por reglas':'Modelo · '+s.preferences[0].model}</small><button disabled={busy||!input.trim()} className="primary"><Send size={15}/>Enviar</button></div></form></Section></div>
  <div className="stack"><Section title="Ejecución del agente">{r?<><small>Solicitud recibida</small><blockquote>{r.input}</blockquote><Trace r={r} s={s}/></>:<Empty>El recorrido aparecerá tras la primera solicitud.</Empty>}</Section>{a&&<Approve key={a.id} a={a} s={s} save={save}/>}
  {demo&&<Section title="Flujo interactivo"><div className="actions">{['Objetivo','Herramientas','Decisión','Registro'].map(x=><button className={focus===x?'selected':''} key={x} onClick={()=>setFocus(x)}>{x}</button>)}</div><p>{!r?'Ejecuta un escenario para inspeccionar el flujo.':focus==='Objetivo'?r.goal:focus==='Herramientas'?s.calls.filter(c=>c.run===r.id).map(c=>c.name).join(' → '):focus==='Decisión'?r.summary:JSON.stringify(s.audit.filter(x=>x.run===r.id).map(x=>({acción:x.action,detalle:x.detail})))}</p><small><Database size={14}/> Cambios académicos confirmados</small>{s.audit.filter(x=>x.run===r?.id&&x.action==='Aprobación humana').map(x=><pre key={x.id}>{JSON.stringify(x.detail,null,2)}</pre>)}{!s.audit.some(x=>x.run===r?.id&&x.action==='Aprobación humana')&&<p>Sin escrituras académicas para esta ejecución.</p>}</Section>}</div></div></>;
 }

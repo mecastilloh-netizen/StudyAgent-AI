@@ -6,6 +6,19 @@ import {priority,conflicts,available,plan} from '../agent/planner.js';
 import {extractDate} from '../agent/providers.js';
 import {runAgent,decide} from '../agent/engine.js';
 function fixture(){return store(mkdtempSync(join(tmpdir(),'study-unit-')),'demo');}
+test('La simulación explica sus capacidades y justifica la prioridad con la agenda',async()=>{
+ const s=fixture();
+ try{
+   await runAgent(s,'Quiero registrar una entrega');
+   const help=await runAgent(s,'Como me puedes ayudar\\\n');
+   assert.equal(help.state,'Completado');
+   assert.match(help.summary,/Prototipo de interfaz/);
+   assert.match(help.summary,/minutos/);
+   const followUp=await runAgent(s,'¿Y por qué empezar por esa?');
+   assert.match(followUp.summary,/Examen de álgebra/);
+   assert.equal(s.all('approvals').length,0);
+ }finally{s.db.close();}
+});
 test('Una entrega genérica pide los campos que faltan y conserva las respuestas',async()=>{
  const s=fixture();
  try{

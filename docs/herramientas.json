@@ -1,4 +1,63 @@
 {
+  "orientar_estudiante": {
+    "entrada": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "salida": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "resumen": {
+          "type": "string"
+        },
+        "datos": {
+          "type": "object",
+          "properties": {
+            "pendientes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "primera": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ],
+                  "additionalProperties": {}
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "pendientes",
+            "primera"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "resumen",
+        "datos"
+      ],
+      "additionalProperties": false
+    },
+    "acceso": "Modelo y simulador"
+  },
   "listar_actividades": {
     "entrada": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

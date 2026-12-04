@@ -24,6 +24,8 @@ El selector lateral permite alternar entre **Perfil de demostración** y **Mi es
 * **Endpoint compatible.** Copia `.env.example` a `.env`, edita `COMPATIBLE_URL`, `COMPATIBLE_MODEL` y, si procede, `COMPATIBLE_API_KEY`. El servidor añade `/chat/completions` al URL base. Reinícialo y elige el proveedor y el modelo en Configuración. Esta vía comparte mensajes y resultados con el endpoint que configures. El proyecto no requiere una cuenta de pago. Un proveedor comercial puede cobrar de acuerdo con tu cuenta.
 * **Simulación.** Funciona sin conexión al modelo. Reconoce expresiones y fechas acotadas y utiliza las herramientas y las mismas validaciones de la aplicación. Los botones de los escenarios fuerzan este modo para que los resultados sean repetibles. Para una prueba real, selecciona Ollama y escribe en **Agente**. Ante fallo del proveedor se muestra un error.
 
+En **Agente**, el botón **Usar IA local** cambia el espacio de simulación a Ollama. Puedes empezar por «¿Cómo me puedes ayudar?», seguir con «Tengo media hora, ¿qué pendiente merece atención?» y preguntar por el motivo. El chat usa los mensajes recientes y consulta la agenda cuando necesita tus datos. Las propuestas se revisan en Aprobaciones. La pantalla **Demostración académica** mantiene sus escenarios reproducibles por reglas.
+
 ## Exposición
 
 Abre Demostración académica, pulsa **Reiniciar demo** y elige un escenario. Revisa la entrada, ejecuta, abre las llamadas y comprueba la decisión. En el segundo caso responde con una fecha futura ISO. En el quinto, rechaza el cambio y compara las sesiones. Las fechas se calculan a partir del día en Managua. El [guion](docs/presentacion/guion.md) indica el orden sugerido y cómo repartir la exposición.
@@ -35,6 +37,7 @@ npm.cmd test
 npm.cmd run build
 npm.cmd run test:e2e
 npm.cmd run test:model
+node tests/conversacion-modelo.js
 node scripts/diagramas.js
 ```
 

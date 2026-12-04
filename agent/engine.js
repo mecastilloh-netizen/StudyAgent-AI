@@ -6,6 +6,7 @@ import {selectTool,simulated,system} from './providers.js';
 
 const text=z.string().trim().min(1).max(240),id=z.number().int().positive(),mins=z.number().int().min(1).max(6000);
 const schemas={
+ orientar_estudiante:{},
  listar_actividades:{},buscar_actividad:{query:text},consultar_materias:{},consultar_calendario:{date:date.optional()},
  consultar_disponibilidad:{from:date.optional(),until:date.optional(),minutes:mins.optional()},
  detectar_conflictos:{date,start:time,minutes:mins},calcular_prioridad:{due:date,minutes:mins},
@@ -15,6 +16,7 @@ const schemas={
  proponer_recordatorio:{title:text,date},solicitar_aprobacion:{},crear_actividad:{id},actualizar_actividad:{id},reprogramar_actividad:{id},crear_recordatorio:{id}
 };
 const descriptions={listar_actividades:'Consultar y ordenar pendientes por prioridad y vencimiento.',proponer_actividad:'Preparar el alta de una actividad; conserva los campos faltantes sin inventarlos.',proponer_horario_estudio:'Preparar sesiones de estudio. Usa semana para distribuir pendientes, sesion para una reserva.',registrar_resultado:'Finalizar la consulta usando los datos recuperados.',solicitar_informacion:'Pedir al estudiante el dato que falta.'};
+descriptions.orientar_estudiante='Explicar cómo puedo ayudar con un ejemplo basado en los pendientes del estudiante.';
 const internal=new Set(['solicitar_aprobacion','crear_actividad','actualizar_actividad','reprogramar_actividad','crear_recordatorio']);
 export const tools=Object.entries(schemas).filter(([k])=>!internal.has(k)).map(([name,shape])=>({type:'function',function:{name,description:descriptions[name]||name.replaceAll('_',' '),parameters:z.toJSONSchema(z.strictObject(shape))}}));
 const record=z.looseObject({id});
@@ -22,6 +24,7 @@ const interval=z.looseObject({start:time,minutes:mins});
 const proposal=z.strictObject({id,kind:text,value:z.record(z.string(),z.json())});
 const planning=z.strictObject({slots:z.array(interval),unplaced:z.array(z.object({title:text,minutes:mins}))});
 const outputs={
+ orientar_estudiante:z.object({pendientes:z.number().int().nonnegative(),primera:record.nullable()}),
  listar_actividades:z.array(record),buscar_actividad:z.array(record),consultar_materias:z.array(record),consultar_calendario:z.array(interval),
  consultar_disponibilidad:z.array(interval),detectar_conflictos:z.array(text),calcular_prioridad:z.enum(['Alta','Media','Baja']),estimar_carga_academica:z.number().int().nonnegative(),
  proponer_actividad:proposal.nullable(),proponer_horario_estudio:z.union([proposal,planning,z.null()]),proponer_recordatorio:proposal,
@@ -39,6 +42,11 @@ function trace(s,run,name,args,operation){
 }
 function result(resumen,datos=null){return {resumen,datos};}
 function clean(args){return Object.fromEntries(Object.entries(args||{}).filter(([,v])=>v!==undefined&&v!==null&&v!==''));}
+function checkDateLabels(reply,day){
+ const relativeDays={'ayer':-1,'hoy':0,'mañana':1,'pasado mañana':2};
+ return reply.replace(/(\d{4}-\d{2}-\d{2})\s*\((ayer|hoy|mañana|pasado mañana)\)/giu,
+   (original,iso,label)=>iso===offset(day,relativeDays[label.toLowerCase()])?original:iso);
+}
 function question(ctx,q){return ctx.call('solicitar_informacion',{question:q});}
 function propose(ctx,kind,value,reason,source){
  const {s,run}=ctx;ensure(s.get('preferences',1).allowProposals,'Las propuestas están desactivadas en Configuración.');
@@ -50,8 +58,32 @@ function propose(ctx,kind,value,reason,source){
 function execute(ctx,name,args){
  const {s,call}=ctx;
  switch(name){
+ case 'orientar_estudiante':{
+   const pending=call('listar_actividades',{}).datos;
+   const first=pending[0];
+   let example='Tu lista de pendientes está vacía. Si tienes una entrega en mente, dime su nombre y para cuándo es; con eso puedo preparar una propuesta.';
+   if(first){
+     const nextStep=first.due<today()?'Esa fecha ya pasó. ¿Sigue pendiente o ya la entregaste?':'Puedes preguntarme por qué va primero o pedirme que busque un hueco para estudiarla.';
+     example='Por ejemplo, tienes «'+first.title+'», con fecha de entrega '+first.due+' y '+first.minutes+' minutos estimados. '+nextStep;
+   }
+   return result('Puedo ayudarte a decidir qué entrega atender primero, revisar tus plazos y encontrar tiempo para estudiar. '+example,{pendientes:pending.length,primera:first||null});
+ }
  case 'consultar_materias':{const a=s.all('subjects');return result(a.length+' materias. '+readable(a),a);}
- case 'listar_actividades':{const a=ranked(s);return result(a.length+' pendientes. '+(a[0]?'Primero, '+a[0].title+' ('+a[0].priority+', '+a[0].due+').':''),a);}
+ case 'listar_actividades':{
+   const pending=ranked(s);
+   if(!pending.length)return result('Tu lista de pendientes está vacía.',pending);
+   const [first,next]=pending;
+   let reason='Es tu única actividad pendiente.';
+   if(next){
+     if(first.priority!==next.priority)reason='Tiene mayor prioridad que «'+next.title+'».';
+     else if(first.due!==next.due)reason='«'+next.title+'» tiene la misma prioridad y vence más tarde, el '+next.due+'.';
+     else if(first.minutes!==next.minutes)reason='Ambas vencen el mismo día con la misma prioridad y esta requiere más tiempo.';
+     else reason='Comparte fecha, prioridad y duración con «'+next.title+'». Puedes empezar por cualquiera.';
+   }
+   const localDay=Date.parse(today());
+   const withDeadlines=pending.map(a=>({...a,diasHastaEntrega:(Date.parse(a.due)-localDay)/86400000}));
+   return result('Empezaría por «'+first.title+'». Su fecha de entrega es '+first.due+', tiene prioridad '+first.priority.toLowerCase()+' y requiere unos '+first.minutes+' minutos. '+reason,withDeadlines);
+ }
  case 'buscar_actividad':{const a=s.all('activities').filter(x=>norm(x.title).includes(norm(args.query)));return result(a.length+' coincidencias.',a);}
  case 'consultar_calendario':{if(ctx.fault)throw new Error('Fallo simulado del calendario local.');return result('Calendario consultado para '+(args.date||today())+'.',occupied(s,args.date||today()));}
  case 'consultar_disponibilidad':{const a=available(s,args);return result(a.length+' días con un intervalo disponible.',a);}
@@ -108,15 +140,30 @@ export async function runAgent(s,input,{fault=false,provider}={}){
  return trace(s,run,name,raw,()=>execute(ctx,name,z.strictObject(schemas[name]).parse(clean(raw))));};
  try{
  step(s,run,'Analizando','Interpretando el objetivo.');
- const messages=[{role:'system',content:system+' Hoy en Managua es '+today()+'.'},...history.map(({role,content})=>({role,content})),{role:'user',content:input}];
+ const day=today();
+ const messages=[{role:'system',content:system+' En Managua, hoy es '+day+', mañana es '+offset(day,1)+' y pasado mañana es '+offset(day,2)+'.'},...history.map(({role,content})=>({role,content})),{role:'user',content:input}];
  for(let i=0;i<7&&!ctx.finished;i++){
  let choice;
  if(p.provider==='simulado'){
  const [name,args]=i?['registrar_resultado',{}]:simulated(context,s.all('subjects'),s.all('activities'));choice={name,args};
  }else choice=await selectTool(p,messages,tools,AbortSignal.timeout(Math.max(1,deadline-Date.now())));
+ if(choice.reply){
+   if(!ctx.last)s.set('runs',run,{...s.get('runs',run),goal:'Responder la consulta del estudiante'});
+   // A text reply is always read-only. A proposal or approval ends on its own backend receipt.
+   const claimsAgendaWrite=/\b(?:he (?:creado|registrado|guardado|reservado|reprogramado|aprobado|eliminado)|registré|guardé|reservé|reprogramé|aprobé|eliminé|creé)\s+[^.!?\n]{0,65}\b(?:agenda|actividad|sesión|tarea|entrega|horario|bloque|planificación|recordatorio)\b/iu;
+   if(claimsAgendaWrite.test(choice.reply)){
+     ctx.finish('Completado','Tu agenda sigue igual. Para aplicar un cambio, indícame la actividad y el horario o la fecha que quieres proponer.');
+     break;
+   }
+   // The backend is authoritative about approval status, including a read-only status check.
+   const reply=ctx.lastTool==='consultar_estado_aprobacion'?ctx.last.resumen:checkDateLabels(choice.reply,day);
+   ctx.finish('Completado',reply);
+   break;
+ }
  if(!i||choice.name.startsWith('proponer'))s.set('runs',run,{...s.get('runs',run),goal:descriptions[choice.name]||choice.name.replaceAll('_',' ')});
  step(s,run,'Consultando herramientas',choice.name);
  ctx.last=ctx.call(choice.name,choice.args);
+ ctx.lastTool=choice.name;
  if(choice.assistant){messages.push(choice.assistant,{role:'tool',...(p.provider==='ollama'?{tool_name:choice.name}:{tool_call_id:choice.id}),content:JSON.stringify(ctx.last).slice(0,12000)});}
  }
  ensure(ctx.finished,'Se alcanzó el límite de iteraciones del modelo.');
