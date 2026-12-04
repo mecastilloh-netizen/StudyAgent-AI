@@ -9,6 +9,12 @@ const nav=async n=>{await page.locator('nav').getByRole('button',{name:new RegEx
 const shot=async n=>page.screenshot({path:join(dir,n+'.png'),animations:'disabled'});
 try{
  await page.goto(h.url);await page.getByRole('heading',{name:'Resumen académico'}).waitFor();await shot('01-resumen');checks.push('Resumen y gráfico semanal');
+ for(const section of ['Agente','Actividades','Agente','Demostración académica','Actividades']){
+   await nav(section);
+   const headings=await page.locator('main h1').allTextContents();
+   assert.deepEqual(headings,[section==='Agente'?'Agente de estudio':section]);
+ }
+ checks.push('Un único encabezado al salir y volver al agente');
  await button('Notificaciones').click();await page.getByRole('heading',{name:'Notificaciones'}).waitFor();await button('Notificaciones').click();
  await nav('Materias');await button('Nueva materia').click();await page.getByLabel('Nombre',{exact:true}).fill('Sistemas de prueba');await page.getByLabel('Docente',{exact:true}).fill('Docente ficticio');await button('Añadir clase').click();await button('Guardar materia').click();await page.getByRole('heading',{name:'Sistemas de prueba'}).waitFor();
  await nav('Actividades');await button('Nueva actividad').click();await page.getByLabel('Título',{exact:true}).fill('Entrega E2E');await page.getByLabel('Materia',{exact:true}).selectOption({label:'Sistemas de prueba'});await button('Añadir subtarea').click();await page.getByLabel('Título de subtarea').fill('Verificar formulario');await button('Guardar actividad').click();await page.getByLabel('Buscar actividad o materia').fill('Entrega E2E');await page.locator('.row').click();await page.getByLabel('Completada',{exact:true}).check();await button('Guardar actividad').click();await page.getByLabel('Filtrar actividades').selectOption('Completadas');await button('Ver tablero').click();await page.locator('.kanban button').click();await button('Eliminar').click();await page.waitForFunction(()=>!document.querySelector('dialog'));checks.push('Materia con clase; actividad con subtarea; completar, buscar, filtrar, tablero y eliminar');
