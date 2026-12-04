@@ -1,6 +1,7 @@
-import React, {useEffect, useRef, useState} from 'react';
-import {ArrowUp, CornerUpLeft, MessageSquare, Plus} from 'lucide-react';
+import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {ArrowUp, CornerUpLeft, MessageSquare, Mic, Square, Plus} from 'lucide-react';
 import {State} from './data';
+import {DictationSession, type VoicePhase} from './dictation';
 
 const prompts = [
   '¿Qué hago primero?',
@@ -21,6 +22,10 @@ type Props = {
 
 export function Conversation({state, busy, demo, sendMessage, enableLocal}: Props) {
   const [draft, setDraft] = useState('');
+  const [voicePhase,setVoicePhase] = useState<VoicePhase | null>(null);
+  const [voiceNote,setVoiceNote] = useState('');
+  const voice = useRef<DictationSession | null>(null);
+  const wordLayer = useRef<HTMLDivElement>(null);
   const [limit, setLimit] = useState(20);
   const [outgoing, setOutgoing] = useState<{text: string; previousId?: number} | null>(null);
   const editor = useRef<HTMLTextAreaElement>(null);
@@ -48,14 +53,68 @@ export function Conversation({state, busy, demo, sendMessage, enableLocal}: Prop
     }
   }, [lastId, limit, pendingText]);
 
+  useEffect(() => {
+    const stopWhenHidden = () => { if (document.hidden) voice.current?.stop(); };
+    document.addEventListener('visibilitychange',stopWhenHidden);
+    return () => {
+      document.removeEventListener('visibilitychange',stopWhenHidden);
+      voice.current?.dispose();
+      voice.current = null;
+    };
+  },[]);
+
+  useEffect(() => {
+    if (busy) voice.current?.stop();
+  },[busy]);
+
+  useLayoutEffect(() => {
+    if (wordLayer.current) wordLayer.current.scrollTop = wordLayer.current.scrollHeight;
+  },[voicePhase,draft]);
+
+  function toggleVoice() {
+    if (voice.current) { voice.current.stop(); return; }
+    if (busy) return;
+    if (draft.length >= 2000) { setVoiceNote('El mensaje ya tiene 2000 caracteres.'); return; }
+    const prefix = draft;
+    const session = new DictationSession({
+      phase:setVoicePhase,
+      text:spoken => {
+        const separator = prefix && spoken && !/\s$/u.test(prefix) ? ' ' : '';
+        const text = prefix + separator + spoken;
+        setDraft(text.slice(0,2000));
+        if (text.length >= 2000) voice.current?.stop('Alcanzaste el límite de 2000 caracteres.');
+      },
+      end:message => {
+        voice.current = null;
+        setVoicePhase(null);
+        setVoiceNote(message);
+        editor.current?.focus({preventScroll:true});
+      },
+    });
+    voice.current = session;
+    setVoiceNote('');
+    setVoicePhase('preparing');
+    void session.start();
+  }
+
+  const voiceStatus = voicePhase ? {
+    preparing:'Preparando el dictado en español…',
+    permission:'Esperando permiso para usar el micrófono…',
+    listening:'Escuchando… Detén el dictado para editar o enviar.',
+    finishing:'Completando la última frase…',
+  }[voicePhase] : voiceNote;
+  const micLabel = voicePhase==='preparing'||voicePhase==='permission' ? 'Cancelar dictado' : voicePhase ? 'Detener dictado' : 'Dictar mensaje';
+
   function choosePrompt(text: string) {
+    setVoiceNote('');
     setDraft(text);
     editor.current?.focus();
   }
 
   async function send() {
     const text = draft.trim();
-    if (!text || busy || submission.current) return;
+    if (!text || busy || voice.current || submission.current) return;
+    setVoiceNote('');
     submission.current = true;
     following.current = true;
     setOutgoing({text, previousId: lastId});
@@ -98,24 +157,35 @@ export function Conversation({state, busy, demo, sendMessage, enableLocal}: Prop
     </div>
     <form className="composer" onSubmit={e => {e.preventDefault(); void send();}}>
       {!demo && <div className="prompt-list" role="group" aria-label="Sugerencias de preguntas">
-        {suggestions.map(text => <button key={text} type="button" disabled={busy} onClick={() => choosePrompt(text)}>
+        {suggestions.map(text => <button key={text} type="button" disabled={busy || !!voicePhase} onClick={() => choosePrompt(text)}>
           <Plus size={13} aria-hidden="true"/>{text}
         </button>)}
       </div>}
       <div className="compose-field">
-        <textarea ref={editor} aria-label="Mensaje" value={draft} maxLength={2000} rows={2}
+        <div className="draft-editor" data-dictating={!!voicePhase}>
+        <textarea readOnly={!!voicePhase} ref={editor} aria-label="Mensaje" value={draft} maxLength={2000} rows={2}
           placeholder={demo ? 'Responde al escenario…' : 'Escribe tu mensaje…'}
-          onChange={e => setDraft(e.target.value)} onKeyDown={e => {
+          onChange={e => {setVoiceNote('');setDraft(e.target.value);}} onKeyDown={e => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               void send();
             }
           }}/>
-        <button type="submit" className="send-message" disabled={busy || !draft.trim()} aria-label="Enviar" title="Enviar">
+        {voicePhase && <div className="dictated-words" ref={wordLayer} aria-hidden="true">
+          {(draft.match(/\s+|\S+/gu)||[]).map((word,index)=>/\S/u.test(word)
+            ? <span key={index+'-'+word}>{word}</span> : word)}
+        </div>}
+        </div>
+        <button type="button" className="voice-button" data-phase={voicePhase||'idle'}
+          disabled={(busy && !voicePhase) || voicePhase==='finishing'} aria-label={micLabel} title={micLabel}
+          aria-pressed={!!voicePhase} onClick={toggleVoice}>
+          {voicePhase ? <Square size={15} fill="currentColor"/> : <Mic size={19}/>}
+        </button>
+        <button type="submit" className="send-message" disabled={busy || !!voicePhase || !draft.trim()} aria-label="Enviar" title="Enviar">
           <ArrowUp size={20} strokeWidth={2.8}/>
         </button>
       </div>
-      <div className="composer-foot"><small role="status">{busy ? 'StudyAgent está preparando la respuesta…' : ''}</small>
+      <div className="composer-foot"><small role="status">{busy ? 'StudyAgent está preparando la respuesta…' : voiceStatus}</small>
         <small className="key-help"><CornerUpLeft size={12}/> Enter envía · Mayús + Enter añade una línea</small>
       </div>
     </form>

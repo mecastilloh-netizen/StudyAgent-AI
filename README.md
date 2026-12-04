@@ -28,6 +28,14 @@ En **Agente**, el botón **Usar IA local** cambia el espacio de simulación a Ol
 
 Puedes pedir «Agrega este viernes Cálculo I a mi calendario de 8pm a 9pm», revisar el horario y aprobarlo. «¿Qué clases tengo hoy?» reúne las clases semanales de Materias y las puntuales del calendario. «¿Qué tarea vence antes?» muestra el próximo vencimiento y señala las entregas atrasadas. Estas consultas directas también funcionan sin conexión al modelo.
 
+## Dictado del chat
+
+En **Agente**, pulsa el micrófono junto a **Enviar** y concede el permiso del navegador. Cuando aparezca **Escuchando…**, habla en español. Las palabras se añaden al final del borrador y se ajustan a medida que se reconoce la frase. Pulsa el mismo botón para detener el dictado, revisa el texto y envíalo cuando quieras.
+
+El reconocimiento se ejecuta en el navegador. StudyAgent sirve el modelo español desde el equipo al primer uso (unos 40 MB). El audio se procesa en memoria. Abre la aplicación en localhost o HTTPS y usa un navegador con AudioWorklet y acceso al micrófono.
+
+El archivo de voz contiene el modelo `vosk-model-small-es-0.42` de Alpha Cephei, reempaquetado para vosk-browser con licencia Apache 2.0. [Catálogo oficial de modelos](https://alphacephei.com/vosk/models) · [Licencia incluida](frontend/public/voz/LICENSE.txt)
+
 ## Exposición
 
 Abre Demostración académica, pulsa **Reiniciar demo** y elige un escenario. Revisa la entrada, ejecuta, abre las llamadas y comprueba la decisión. En el segundo caso responde con una fecha futura ISO. En el quinto, rechaza el cambio y compara las sesiones. Las fechas se calculan a partir del día en Managua. El [guion](docs/presentacion/guion.md) indica el orden sugerido y cómo repartir la exposición.
@@ -38,6 +46,7 @@ Abre Demostración académica, pulsa **Reiniciar demo** y elige un escenario. Re
 npm.cmd test
 npm.cmd run build
 npm.cmd run test:e2e
+npm.cmd run test:voice
 npm.cmd run test:model
 node tests/conversacion-modelo.js
 node scripts/diagramas.js

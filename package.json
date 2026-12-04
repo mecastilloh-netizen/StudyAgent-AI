@@ -11,6 +11,7 @@
     "build": "tsc --noEmit && vite build frontend --outDir ../dist --emptyOutDir",
     "test": "node --test tests/domain.test.js && node tests/scenarios.js && node tests/controles.js",
     "test:e2e": "node tests/browser.js",
+    "test:voice": "node tests/dictado.js",
     "test:model": "node tests/model.js"
   },
   "dependencies": {
@@ -21,6 +22,7 @@
     "lucide-react": "^0.468.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
+    "vosk-browser": "^0.0.8",
     "zod": "^4.1.0"
   },
   "devDependencies": {
